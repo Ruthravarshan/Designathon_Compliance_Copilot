@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { CheckCircle, LockKey, ShieldCheck } from "@phosphor-icons/react/dist/ssr";
+import { CheckCircle, Cpu, LockKey, ShieldCheck } from "@phosphor-icons/react/dist/ssr";
 import { HeroTelemetry } from "@/components/landing/hero-telemetry";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { getActor } from "@/server/auth/actor";
 import { permissionsFor } from "@/server/auth/rbac";
+import { describeAgentModels, providerLabel } from "@/server/llm/registry";
 
 export const metadata: Metadata = { title: "System architecture" };
 export const dynamic = "force-dynamic";
@@ -37,6 +38,8 @@ export default async function ArchitecturePage() {
   }
 
   const activePermissions = permissionsFor(actor.role);
+  const agentModels = describeAgentModels();
+  const configuredAgents = agentModels.filter((entry) => entry.configured).length;
 
   return (
     <div className="space-y-6">
@@ -53,6 +56,49 @@ export default async function ArchitecturePage() {
 
       {/* Interactive Pipeline & Redline Verification Diagram */}
       <HeroTelemetry />
+
+      {/* AI agents and their allowlisted model routes */}
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Cpu
+              size={17}
+              weight="bold"
+              aria-hidden="true"
+              className="text-brand dark:text-support"
+            />
+            <h2 className="text-sm font-semibold text-fg">AI agents &amp; model routes</h2>
+          </div>
+          <Badge tone={configuredAgents > 0 ? "brand" : "outline"}>
+            {configuredAgents}/{agentModels.length} configured
+          </Badge>
+        </div>
+        <p className="mt-2 max-w-[78ch] text-xs leading-relaxed text-muted">
+          Every agent resolves its model server-side from an allowlist. Gemini is the default
+          provider; an OpenAI-compatible gateway can be routed per agent without a code change.
+          Retrieval remains the fallback when a model is unreachable, and no agent can publish a
+          citation that fails verification.
+        </p>
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {agentModels.map((entry) => (
+            <li key={entry.agent} className="rounded-xl border border-line bg-surface-2/60 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-fg">{entry.label}</p>
+                <Badge tone={entry.configured ? "brand" : "outline"} dot>
+                  {entry.configured ? "Ready" : "No key"}
+                </Badge>
+              </div>
+              <p className="mt-1.5 truncate font-mono text-[10px] text-muted" title={entry.model}>
+                {entry.model}
+              </p>
+              <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
+                {providerLabel(entry.provider)} · {entry.source}
+              </p>
+              {entry.reason ? <p className="mt-1 text-[10px] text-muted">{entry.reason}</p> : null}
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       {/* Session & Tenant Boundary + Active Capabilities */}
       <div className="grid gap-4 lg:grid-cols-2">

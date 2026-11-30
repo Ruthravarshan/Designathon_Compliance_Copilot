@@ -1,36 +1,46 @@
 # Data model
 
-> **Status:** v1 base. PolicyPulse v2 adds identity, departments, DB role/permission tables, storage,
-> ingestion jobs, policy versions, assignments, notifications, and extended documents; the canonical
-> model is [05-solution-design.md](discovery/05-solution-design.md#data-model-prisma-changes). The
-> `MEMBER`/`VIEWER` roles below migrate to `EMPLOYEE`/`AUDITOR`.
+> **Status:** shipped. `apps/web/prisma/schema.prisma` is the source of truth; this page is the
+> orientation map. Roles are `OWNER`, `ADMIN`, `MEMBER`, `VIEWER`. The seven-role matrix, departments,
+> and per-person overrides remain v2 design intent in
+> [05-solution-design.md](discovery/05-solution-design.md#data-model-prisma-changes).
 
 Postgres is the source of truth. Prisma owns the schema and migrations. Every tenant-owned row is
 scoped to a workspace.
 
-## Current foundation
+## Shipped domain map
 
 ```text
 User 1 ─── * Membership * ─── 1 Workspace
   │                              │
   ├── 1 EmailPreference          ├── * EmailMessage
-  ├── * EmailMessage             └── * AuditLog
-  └── * AuditLog
-
-EmailSuppression (standalone by email address)
+  ├── * EmailMessage             ├── * AuditLog
+  ├── * Notification             ├── * RegulatoryDocument ─ * DocumentClause
+  ├── * AssistantThread          │        ├── * Obligation ─ 1 Finding
+  │        └── * AssistantMessage│        └── * RegulatoryRevision
+  └── * AuditLog                 ├── * InternalPolicy ─ * PolicyCheck
+                                 ├── * RegulatorySource ─ * WatchRun
+                                 └── * StorageConnection
 ```
 
-| Model             | Purpose                                   | Key constraints                          |
-| ----------------- | ----------------------------------------- | ---------------------------------------- |
-| `User`            | Identity                                  | `email` unique                           |
-| `Workspace`       | Tenant boundary                           | `slug` unique                            |
-| `Membership`      | User ↔ workspace with role                | unique `(userId, workspaceId)`           |
-| `AuditLog`        | Security and business audit trail         | indexed by workspace/time, actor/time    |
-| `EmailMessage`    | Durable email outbox and delivery state   | `idempotencyKey` unique                  |
-| `EmailPreference` | Per-user category opt-in                  | `userId` unique                          |
-| `EmailSuppression`| Hard bounce/complaint suppression list    | `email` unique                           |
-
-Roles: `OWNER`, `ADMIN`, `MEMBER`, `VIEWER`.
+| Model                             | Purpose                                        | Key constraints                              |
+| --------------------------------- | ---------------------------------------------- | -------------------------------------------- |
+| `User` / `Workspace` / `Membership` | Identity, tenant boundary, role              | `email` unique, `slug` unique, `(userId, workspaceId)` unique |
+| `AuditLog`                        | Append-only security and business trail        | indexed `(workspaceId, createdAt)`, `(entity, entityId)` |
+| `EmailMessage`                    | Durable email outbox and delivery state        | `idempotencyKey` unique                      |
+| `EmailPreference` / `EmailSuppression` | Per-user categories; hard-bounce list     | `userId` unique; `email` unique              |
+| `GmailAccount`                    | Per-user Gmail integration tokens (encrypted)  | `workspaceId` unique                         |
+| `StorageConnection`               | Primary/fallback provider for stored PDFs      | `(workspaceId, provider)` unique; one primary + one fallback enforced in the service |
+| `RegulatoryDocument`              | Source circular with checksum, status, storage | `(workspaceId, reference)` unique; checksum dedupe in ingestion |
+| `DocumentClause` / `Obligation`   | Parsed text, then extracted obligations        | clause text is the citation substrate        |
+| `Finding`                         | Gap with citation, severity, reviewer, task    | `obligationId` unique; indexed by review/severity/due |
+| `ReviewEvent`                     | Immutable review history per finding           | indexed `(workspaceId, createdAt)`           |
+| `InternalPolicy` / `PolicyCheck`  | Policy register and point-in-time assessments  | indexed by workspace/time and policy/time    |
+| `RegulatorySource` / `WatchRun`   | Tracked pages and each watchdog execution      | indexed by workspace/time and status         |
+| `RegulatoryRevision`              | Detected change with word diff and summary     | indexed `(documentId, detectedAt)`           |
+| `Notification`                    | Per-user in-app notification                   | `dedupeKey` unique; indexed `(userId, readAt, createdAt)` |
+| `AssistantThread` / `AssistantMessage` | Private Q&A history with stored citations | `(userId, workspaceId)` scoped; cascade on thread |
+| `DataFieldScan`                   | Sensitive-data discovery results               | workspace-scoped                             |
 
 ## Email outbox
 

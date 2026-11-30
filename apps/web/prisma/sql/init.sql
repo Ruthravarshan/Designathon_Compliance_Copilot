@@ -3,6 +3,8 @@
 -- binaries.prisma.sh is blocked, so this script is the deployable fallback.
 -- Idempotent: safe to run repeatedly.
 
+CREATE EXTENSION IF NOT EXISTS vector;
+
 DO $$ BEGIN CREATE TYPE "Role" AS ENUM ('OWNER', 'ADMIN', 'MEMBER', 'VIEWER'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE TYPE "EmailStatus" AS ENUM ('QUEUED', 'SENDING', 'SENT', 'FAILED', 'CANCELED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE TYPE "Regulator" AS ENUM ('RBI', 'SEBI', 'IRDAI', 'MEITY'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;

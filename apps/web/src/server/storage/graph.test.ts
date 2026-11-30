@@ -202,6 +202,65 @@ describe("SharePoint Graph adapter", () => {
     ).rejects.toMatchObject({ ingestionCode: "BAD_REQUEST" });
   });
 
+  it("lists every entry with a path and content type instead of dropping non-PDFs", async () => {
+    const fetchMock: GraphFetch = async (url) => {
+      if (url.includes("/oauth2/v2.0/token")) {
+        return json({ access_token: "token-value", expires_in: 3600 });
+      }
+      return json({
+        value: [
+          {
+            id: "pdf-1",
+            name: "circular.PDF",
+            size: 128,
+            file: { mimeType: "application/pdf" },
+            lastModifiedDateTime: "2026-01-02T03:04:05Z",
+            webUrl: "https://sharepoint.example/circular.pdf",
+          },
+          {
+            id: "doc-1",
+            name: "Information Security Policy.docx",
+            size: 256,
+            file: {
+              mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            },
+          },
+          { id: "file-1", name: "notes", file: {} },
+          { id: "folder-1", name: "Archive", folder: {} },
+        ],
+        "@odata.nextLink": "https://graph.microsoft.com/v1.0/next-page",
+      });
+    };
+
+    const provider = createGraphProvider(connection("list"), { fetch: fetchMock });
+    if (!provider.list) {
+      throw new Error("The Graph provider should support browsing.");
+    }
+    const listing = await provider.list({});
+
+    expect(listing.entries).toHaveLength(4);
+    expect(listing.entries[0]).toMatchObject({
+      id: "pdf-1",
+      name: "circular.PDF",
+      kind: "file",
+      contentType: "application/pdf",
+      path: "circulars/circular.PDF",
+    });
+    expect(listing.entries[1]).toMatchObject({
+      name: "Information Security Policy.docx",
+      kind: "file",
+      contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      path: "circulars/Information Security Policy.docx",
+    });
+    expect(listing.entries[2]).toMatchObject({ contentType: "application/octet-stream" });
+    expect(listing.entries[3]).toMatchObject({
+      kind: "folder",
+      path: "circulars/Archive",
+    });
+    expect(listing.entries[3]).not.toHaveProperty("contentType");
+    expect(listing.nextPageToken).toBe("https://graph.microsoft.com/v1.0/next-page");
+  });
+
   it("resolves a pasted folder link and uploads into that folder", async () => {
     const linked = "https://contoso.sharepoint.com/sites/reg/Shared%20Documents/PolicyPulse?e=abc";
     const calls: Array<{ url: string; init: RequestInit }> = [];

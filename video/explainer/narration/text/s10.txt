@@ -1,0 +1,1 @@
+Under the interface, the browser talks to same-origin A P Is. Every route validates input with Zod, checks the role on the server, and scopes the query to one workspace. Cross-tenant identifiers return not found. File access goes through an authorized proxy, so storage credentials never reach the browser. Logs are structured and redacted, and the Gemini key stays server-side.

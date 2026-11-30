@@ -422,15 +422,19 @@ export function createGraphProvider(
         );
       }
       return {
-        entries: parsed.data.value.map((item) => ({
-          id: item.id,
-          name: item.name,
-          kind: item.folder ? "folder" : "file",
-          ...(typeof item.size === "number" ? { size: item.size } : {}),
-          ...(item.file?.mimeType ? { contentType: item.file.mimeType } : {}),
-          ...(item.lastModifiedDateTime ? { modifiedAt: item.lastModifiedDateTime } : {}),
-          ...(item.webUrl ? { webUrl: item.webUrl } : {}),
-        })),
+        entries: parsed.data.value.map((item) => {
+          const isFolder = Boolean(item.folder);
+          return {
+            id: item.id,
+            name: item.name,
+            kind: isFolder ? "folder" : "file",
+            ...(typeof item.size === "number" ? { size: item.size } : {}),
+            ...(isFolder ? {} : { contentType: item.file?.mimeType ?? "application/octet-stream" }),
+            ...(item.lastModifiedDateTime ? { modifiedAt: item.lastModifiedDateTime } : {}),
+            ...(item.webUrl ? { webUrl: item.webUrl } : {}),
+            path: resolved.folderPath ? `${resolved.folderPath}/${item.name}` : item.name,
+          };
+        }),
         ...(parsed.data["@odata.nextLink"]
           ? { nextPageToken: parsed.data["@odata.nextLink"] }
           : {}),

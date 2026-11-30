@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { fail, ok } from "@/lib/http";
+import { classifyStorageEntry } from "@/lib/storage/entries";
 import { apiHeaders, readJson, requestIdFor } from "@/server/api";
 import { requireActor } from "@/server/auth/actor";
 import { ingestDocument } from "@/server/compliance/service";
@@ -14,6 +15,9 @@ import { assertSameOrigin, enforceLimit, ingestLimiter } from "@/server/rate-lim
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const NON_PDF_IMPORT_MESSAGE =
+  "Only PDF circulars can be imported. This SharePoint folder contains policies, not circulars — ingest circulars by URL or upload a PDF.";
+
 const dateString = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use the YYYY-MM-DD format.")
@@ -22,6 +26,9 @@ const dateString = z
 const bodySchema = z.object({
   connectionId: z.string().trim().min(1).max(64),
   itemId: z.string().trim().min(1).max(400),
+  /** Advisory metadata from the browser so non-PDFs are rejected before any provider call. */
+  filename: z.string().trim().min(1).max(400).optional(),
+  contentType: z.string().trim().min(1).max(200).optional(),
   regulator: z.enum(["RBI", "SEBI", "IRDAI", "MEITY"]),
   title: z.string().trim().min(4).max(160),
   reference: z
@@ -73,6 +80,13 @@ export async function POST(request: Request) {
     await enforceLimit(ingestLimiter, actor.userId);
     const body = await readJson(request, bodySchema);
 
+    if (
+      body.filename &&
+      !classifyStorageEntry({ name: body.filename, contentType: body.contentType }).importable
+    ) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, NON_PDF_IMPORT_MESSAGE);
+    }
+
     const duplicate = await db.regulatoryDocument.findFirst({
       where: {
         workspaceId: actor.workspaceId,
@@ -94,6 +108,9 @@ export async function POST(request: Request) {
     const provider = getStorageProvider(connection);
 
     const stat = provider.stat ? await provider.stat(body.itemId).catch(() => null) : null;
+    if (stat?.name && !classifyStorageEntry({ name: stat.name }).importable) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, NON_PDF_IMPORT_MESSAGE);
+    }
     const read = await provider.read({ itemId: body.itemId });
     const bytes = await readAll(read.body, MAX_ARCHIVE_BYTES);
     if (bytes.byteLength < 5 || Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") {

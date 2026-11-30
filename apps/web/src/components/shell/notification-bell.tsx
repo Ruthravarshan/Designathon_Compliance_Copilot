@@ -22,11 +22,13 @@ export function NotificationBell({
   items,
   markingAll = false,
   onMarkAllRead,
+  onOpenItem,
 }: {
   unreadCount: number;
   items: readonly NotificationItem[];
   markingAll?: boolean;
   onMarkAllRead?: () => void | Promise<void>;
+  onOpenItem?: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -139,7 +141,15 @@ export function NotificationBell({
                 return (
                   <li key={item.id}>
                     {item.href ? (
-                      <Link href={item.href} onClick={() => setOpen(false)}>
+                      <Link
+                        href={item.href}
+                        onClick={() => {
+                          setOpen(false);
+                          if (unread) {
+                            onOpenItem?.(item.id);
+                          }
+                        }}
+                      >
                         {inner}
                       </Link>
                     ) : (

@@ -14,6 +14,7 @@ import { hostAllowed, parseHttpUrl } from "@/lib/watch/urls";
 import { db } from "@/server/db";
 import { recordAudit } from "@/server/audit";
 import { enqueueEmail } from "@/server/email/service";
+import { notifyWatchRun } from "@/server/notifications/events";
 import { ingestDocument } from "@/server/compliance/service";
 import type { Actor } from "@/server/auth/actor";
 import { decodeHtml, extractDocument, safeFetchBytes, type FetchedBytes } from "./fetch";
@@ -660,6 +661,16 @@ export async function runWatch(input: {
       posture,
     });
   }
+
+  await notifyWatchRun({
+    workspaceId: input.workspaceId,
+    runId: run.id,
+    status,
+    ingested: totals.ingested,
+    revisions: totals.revisions,
+    newFindings: totals.newFindings,
+    ...(input.trigger === "SCHEDULED" ? {} : { actorUserId: actor.userId }),
+  });
 
   return {
     runId: run.id,

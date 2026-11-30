@@ -4,8 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Bell,
   Books,
   ChatsCircle,
+  ClockClockwise,
   ClockCounterClockwise,
   Database,
   EnvelopeSimple,
@@ -17,10 +19,12 @@ import {
   SealCheck,
   ShieldWarning,
   SquaresFour,
+  UsersThree,
 } from "@phosphor-icons/react";
 import { BrandLockup } from "@/components/brand/brand-lockup";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import type { ThemeMode } from "@/components/theme/theme";
+import { NotificationBell, type NotificationItem } from "@/components/shell/notification-bell";
 import { UserMenu } from "@/components/shell/user-menu";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -39,12 +43,15 @@ export type WorkbenchIconKey =
   | "data"
   | "architecture"
   | "audit"
-  | "email";
+  | "history"
+  | "email"
+  | "notifications"
+  | "members";
 
 export interface WorkbenchNavItem {
   href: string;
   label: string;
-  group: "Workbench" | "Governance";
+  group: "Workbench" | "Governance" | "Account";
   icon: WorkbenchIconKey;
   exact?: boolean;
 }
@@ -59,7 +66,10 @@ const ICONS: Record<WorkbenchIconKey, typeof SquaresFour> = {
   data: Database,
   architecture: FlowArrow,
   audit: ClockCounterClockwise,
+  history: ClockClockwise,
   email: EnvelopeSimple,
+  notifications: Bell,
+  members: UsersThree,
 };
 
 export interface WorkbenchActor {
@@ -80,7 +90,7 @@ function SidebarNav({
   pathname: string;
   onNavigate?: () => void;
 }) {
-  const groups = (["Workbench", "Governance"] as const)
+  const groups = (["Workbench", "Governance", "Account"] as const)
     .map((group) => ({
       group,
       items: items.filter((item) => item.group === group),
@@ -135,11 +145,15 @@ export function WorkbenchShell({
   actor,
   navItems,
   initialTheme,
+  notifications = [],
+  unreadNotifications = 0,
   children,
 }: {
   actor: WorkbenchActor;
   navItems: readonly WorkbenchNavItem[];
   initialTheme: ThemeMode;
+  notifications?: readonly NotificationItem[];
+  unreadNotifications?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -147,6 +161,47 @@ export function WorkbenchShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
+  const [notificationError, setNotificationError] = useState<string | null>(null);
+
+  async function handleMarkAllRead() {
+    setMarkingAllRead(true);
+    setNotificationError(null);
+    try {
+      const response = await fetch("/api/notifications", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "mark_all_read" }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        throw new Error(body.error?.message ?? "Notifications could not be updated.");
+      }
+      router.refresh();
+    } catch (error) {
+      setNotificationError(
+        error instanceof Error ? error.message : "Notifications could not be updated.",
+      );
+    } finally {
+      setMarkingAllRead(false);
+    }
+  }
+
+  function handleOpenNotification(id: string) {
+    // Fire and forget: the link navigates, the read receipt lands in the background.
+    void fetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
+      method: "POST",
+      keepalive: true,
+    })
+      .then((response) => {
+        if (response.ok) {
+          router.refresh();
+        }
+      })
+      .catch(() => {});
+  }
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -207,6 +262,13 @@ export function WorkbenchShell({
                 Demo
               </Badge>
             ) : null}
+            <NotificationBell
+              unreadCount={unreadNotifications}
+              items={notifications}
+              markingAll={markingAllRead}
+              onMarkAllRead={handleMarkAllRead}
+              onOpenItem={handleOpenNotification}
+            />
             <ThemeToggle initialMode={initialTheme} />
             <UserMenu
               name={actor.name}
@@ -225,6 +287,15 @@ export function WorkbenchShell({
           className="border-b border-danger/30 bg-danger/10 px-4 py-2 text-center text-xs text-fg"
         >
           Could not sign out: {signOutError}
+        </div>
+      ) : null}
+
+      {notificationError ? (
+        <div
+          role="alert"
+          className="border-b border-danger/30 bg-danger/10 px-4 py-2 text-center text-xs text-fg"
+        >
+          Could not update notifications: {notificationError}
         </div>
       ) : null}
 

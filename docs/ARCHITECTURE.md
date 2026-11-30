@@ -1,9 +1,9 @@
 # Architecture
 
-> **Status:** this document describes the v1 base. PolicyPulse v2 supersedes identity, ingestion,
-> storage, permissions, worker, and deployment details; build from
-> [05-solution-design.md](discovery/05-solution-design.md) and ADRs 0003–0006. Role names and “no live
-> scraper” statements below are v1 history.
+> **Status:** shipped modular monolith. This page describes the build in this checkout; the module
+> map is in [README.md](../README.md#architecture-shipped) and decisions are in `docs/decisions/`.
+> References below to future queue/Auth.js/Better Auth choices are guidance for scale, not shipped
+> claims.
 
 The default is a modular monolith: one deployable Next.js app with a clean server layer, one
 Postgres database, and Redis available when the problem earns it. This is the fastest path to a
@@ -63,19 +63,30 @@ PostgreSQL ── Redis (cache, rate limits, queues)
 src/
 ├── app/                 # routes, layouts, route handlers
 ├── components/          # UI primitives and feature UI
-├── features/            # feature-specific components and hooks
-├── lib/                 # env, errors, http, rate limit, utils
+├── lib/                 # env, errors, http, rate limit, compliance rules, formatting
 └── server/
     ├── auth/            # session, actor resolution, RBAC policy
+    ├── compliance/      # ingestion, findings, review, allocation, data scans
+    ├── watch/           # source discovery, fetch, revisions, watchdog runs
+    ├── storage/         # Supabase / Graph / Drive adapters and sync
+    ├── policy/          # internal policy register and compliance checks
+    ├── assistant/       # grounded Q&A threads and citations
+    ├── notifications/   # per-user in-app notifications and event fan-out
+    ├── history/         # unified change-history projection
+    ├── llm/             # Gemini adapter, multi-agent model registry, prompt
     ├── email/           # event catalog, templates, provider, outbox
-    ├── services/        # domain rules
-    ├── repositories/    # Prisma queries
-    └── integrations/    # third-party adapters
+    ├── search/          # embeddings and vector retrieval
+    ├── ingestion/       # queued jobs, worker, pipeline, steps
+    ├── rate-limits.ts   # named limiter registry
+    └── db.ts            # Prisma client
 ```
 
 ## Multi-tenancy
 
-The scaffold ships `User`, `Workspace`, `Membership`, `AuditLog`, and the email outbox tables.
+The shipped schema includes identity (`User`), tenants (`Workspace`), membership, audit, email
+outbox, regulatory documents and revisions, findings and review events, policies and checks,
+watchdog sources/runs, storage connections, notifications, and assistant threads. See
+[DATA-MODEL.md](DATA-MODEL.md).
 
 - Every tenant-owned table has `workspaceId` and an index that starts with it.
 - Every query filters by the workspace resolved from the session, never from the request body.
@@ -104,17 +115,15 @@ The policy lives in `src/server/auth/rbac.ts` as a pure matrix, separate from se
 
 ## Authentication
 
-Pick one in phase 05 and document it in an ADR.
+The shipped build uses signed demo personas: seeded users, an HMAC-signed httpOnly session cookie
+with a `sessionVersion` that is bumped on sign-out and role change, and optional labelled demo mode
+(disabled outside an explicitly flagged environment). Supabase Auth SSO for Google/Microsoft and
+guests is designed in ADR [0003](decisions/0003-supabase-auth-sso.md) and is **not** wired in this
+build.
 
-| Option           | Use when                                                | Notes                                      |
-| ---------------- | ------------------------------------------------------- | ------------------------------------------ |
-| Auth.js          | You need OAuth or email magic links quickly             | Mature, many adapters                      |
-| Better Auth      | You want a modern TypeScript-first session library      | Good DX, check adapter support             |
-| Owned sessions   | The demo needs one role and no external provider        | Hash tokens, httpOnly cookies, short TTL   |
-| Demo mode        | Judges need a zero-friction walkthrough                 | Clearly labeled, disabled in production    |
-
-Never store passwords in plain text. Never put the session token in `localStorage`. Use httpOnly,
-secure, sameSite cookies and rotate on privilege change.
+If SSO is added later, keep the same rule: never store passwords in plain text, never put the
+session token in `localStorage`, use httpOnly/secure/sameSite cookies, and rotate on privilege
+change.
 
 ## API conventions
 
@@ -128,7 +137,10 @@ secure, sameSite cookies and rotate on privilege change.
 
 ## Background work
 
-Do not add a queue until the problem needs it.
+The shipped build has no always-on worker service. Postgres-backed cron routes drain bounded work:
+`/api/cron/email` (outbox), `/api/cron/watch` (scheduled watchdog), and `/api/cron/storage`
+(storage maintenance), all protected by `CRON_SECRET`. Ingestion runs inside the request with a
+bounded retry pipeline and a stale-lock reclaim path. Every job is idempotent and observable.
 
 | Need                         | Start with                    | Scale with                    |
 | ---------------------------- | ----------------------------- | ----------------------------- |

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { fail, ok } from "@/lib/http";
+import { classifyStorageEntry, summarizeStorageEntries } from "@/lib/storage/entries";
 import { apiHeaders, requestIdFor } from "@/server/api";
 import { requireActor } from "@/server/auth/actor";
 import { listStorageConnections } from "@/server/storage/connections";
@@ -62,7 +63,11 @@ export async function GET(request: Request) {
     return ok(
       {
         connection: { id: selected.id, provider: selected.provider },
-        entries: listing.entries,
+        entries: listing.entries.map((entry) => ({
+          ...entry,
+          importable: classifyStorageEntry(entry).importable,
+        })),
+        summary: summarizeStorageEntries(listing.entries),
         ...(listing.nextPageToken ? { nextPageToken: listing.nextPageToken } : {}),
       },
       { headers: apiHeaders(requestId) },

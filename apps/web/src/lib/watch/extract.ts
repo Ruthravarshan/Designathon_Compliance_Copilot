@@ -15,7 +15,9 @@ const MAX_PDF_CLAUSES = 600;
 const MAX_TEXT_CLAUSES = 120;
 
 export function looksLikePdf(contentType: string, bytes: Uint8Array): boolean {
-  return contentType.includes("pdf") || Buffer.from(bytes.subarray(0, 5)).toString("latin1") === "%PDF-";
+  return (
+    contentType.includes("pdf") || Buffer.from(bytes.subarray(0, 5)).toString("latin1") === "%PDF-"
+  );
 }
 
 export function looksLikeHtml(contentType: string, bytes: Uint8Array): boolean {
@@ -56,7 +58,12 @@ async function extractPdf(bytes: Uint8Array): Promise<ExtractedDocument> {
 
 function extractHtml(html: string): ExtractedDocument {
   const text = htmlToText(html);
-  return { text, pageCount: 1, clauses: textToClauses(text, { max: MAX_TEXT_CLAUSES }), kind: "html" };
+  return {
+    text,
+    pageCount: 1,
+    clauses: textToClauses(text, { max: MAX_TEXT_CLAUSES }),
+    kind: "html",
+  };
 }
 
 function extractPlainText(value: string): ExtractedDocument {
@@ -64,7 +71,12 @@ function extractPlainText(value: string): ExtractedDocument {
     .replace(/\r\n?/g, "\n")
     .replace(/[ \t]+/g, " ")
     .trim();
-  return { text, pageCount: 1, clauses: textToClauses(text, { max: MAX_TEXT_CLAUSES }), kind: "text" };
+  return {
+    text,
+    pageCount: 1,
+    clauses: textToClauses(text, { max: MAX_TEXT_CLAUSES }),
+    kind: "text",
+  };
 }
 
 /** Decode raw bytes into text and citable clauses. */

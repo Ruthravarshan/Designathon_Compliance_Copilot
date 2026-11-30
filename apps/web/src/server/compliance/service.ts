@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { Prisma } from "@prisma/client";
+import { Prisma, type Role } from "@prisma/client";
 import { env } from "@/lib/env";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -25,16 +25,21 @@ import type {
 } from "@/lib/compliance/types";
 import { db } from "@/server/db";
 import { recordAudit } from "@/server/audit";
+import type { Actor } from "@/server/auth/actor";
+import { assertCanAssignRole, assertCanRemoveMember } from "@/server/auth/rbac";
 import { enqueueEmail } from "@/server/email/service";
 import { embedTexts, isEmbeddingConfigured } from "@/server/llm/embeddings";
 import { answerWithGrounding, assistantModel, isGeminiConfigured } from "@/server/llm/qa";
+import { createNotification } from "@/server/notifications/service";
+import { notifyReviewDecision } from "@/server/notifications/events";
 import { indexDocument, type IndexDocumentResult } from "@/server/search/indexer";
 import { searchClauseVectors } from "@/server/search/vector";
-import type { Actor } from "@/server/auth/actor";
 import {
-  archiveDocumentFile,
-  type DocumentStoragePointer,
-} from "@/server/compliance/files";
+  allocateFindings,
+  type AllocationMode,
+  type AllocationMember,
+} from "@/server/compliance/allocation";
+import { archiveDocumentFile, type DocumentStoragePointer } from "@/server/compliance/files";
 
 // A 600-clause regulator PDF is hundreds of sequential writes; Prisma's 5s
 // default aborts real documents, so the ingest unit gets its own budget.
@@ -696,6 +701,15 @@ export async function reviewFinding(
       },
       tx,
     );
+  });
+
+  await notifyReviewDecision({
+    workspaceId: actor.workspaceId,
+    actorUserId: actor.userId,
+    findingId: existing.id,
+    action: input.action,
+    reference: existing.document.reference,
+    title: existing.taskTitle ?? existing.gapDescription,
   });
 
   let emailQueued = false;
@@ -1363,4 +1377,506 @@ export function confidenceBreakdown(finding: {
     { label: "Policy mapping", value: finding.mappingConfidence, weight: "35%" },
     { label: "Gap rule certainty", value: ruleCertainty, weight: "25%" },
   ];
+}
+
+// ---------------------------------------------------------------------------
+// Workspace members
+// ---------------------------------------------------------------------------
+
+export interface WorkspaceMemberSummary {
+  membershipId: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: Role;
+  joinedAt: Date;
+  /** Findings already carrying a remediation task for this member's address. */
+  openTasks: number;
+}
+
+async function openTaskCountsByEmail(workspaceId: string): Promise<Map<string, number>> {
+  const rows = await db.finding.groupBy({
+    by: ["taskAssigneeEmail"],
+    where: { workspaceId, taskAssigneeEmail: { not: null } },
+    _count: { _all: true },
+  });
+
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (row.taskAssigneeEmail) {
+      counts.set(row.taskAssigneeEmail.toLowerCase(), row._count._all);
+    }
+  }
+  return counts;
+}
+
+export async function listWorkspaceMembers(actor: Actor): Promise<WorkspaceMemberSummary[]> {
+  const [memberships, loads] = await Promise.all([
+    db.membership.findMany({
+      where: { workspaceId: actor.workspaceId },
+      select: {
+        id: true,
+        userId: true,
+        role: true,
+        createdAt: true,
+        user: { select: { name: true, email: true } },
+      },
+      orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+    }),
+    openTaskCountsByEmail(actor.workspaceId),
+  ]);
+
+  return memberships.map((membership) => ({
+    membershipId: membership.id,
+    userId: membership.userId,
+    name: membership.user.name ?? membership.user.email,
+    email: membership.user.email,
+    role: membership.role,
+    joinedAt: membership.createdAt,
+    openTasks: loads.get(membership.user.email.toLowerCase()) ?? 0,
+  }));
+}
+
+async function findMemberOrThrow(actor: Actor, membershipId: string) {
+  const target = await db.membership.findFirst({
+    where: { id: membershipId, workspaceId: actor.workspaceId },
+    select: {
+      id: true,
+      userId: true,
+      role: true,
+      user: { select: { email: true } },
+    },
+  });
+
+  if (!target) {
+    notFound("Member");
+  }
+
+  return target;
+}
+
+function assertNotSelf(actor: Actor, targetUserId: string, action: string): void {
+  if (actor.userId === targetUserId) {
+    // Self-service role changes would invalidate the caller's own session
+    // mid-request; another owner or admin must make the change instead.
+    throw new AppError(ERROR_CODES.FORBIDDEN, `You cannot ${action} your own membership.`);
+  }
+}
+
+async function enqueueMemberEmail(
+  actor: Actor,
+  userId: string,
+  email: string,
+  event: "member.role_changed" | "member.removed",
+  role?: Role,
+): Promise<void> {
+  try {
+    if (event === "member.role_changed" && role) {
+      await enqueueEmail({
+        event,
+        to: email,
+        userId,
+        workspaceId: actor.workspaceId,
+        payload: {
+          workspaceName: actor.workspaceName,
+          role,
+          changedByName: actor.name,
+          workspaceUrl: `${env.APP_URL}/app`,
+        },
+      });
+      return;
+    }
+
+    await enqueueEmail({
+      event: "member.removed",
+      to: email,
+      userId,
+      workspaceId: actor.workspaceId,
+      payload: { workspaceName: actor.workspaceName, removedByName: actor.name },
+    });
+  } catch (error) {
+    // The role change already committed; a mail outage must not roll it back.
+    logger.warn(
+      { event, userId, errorName: error instanceof Error ? error.name : "UnknownError" },
+      "member email enqueue failed",
+    );
+  }
+}
+
+export interface MemberMutationResult {
+  userId: string;
+  role: Role | null;
+}
+
+export async function updateMemberRole(
+  actor: Actor,
+  membershipId: string,
+  nextRole: Role,
+): Promise<MemberMutationResult> {
+  const target = await findMemberOrThrow(actor, membershipId);
+  assertNotSelf(actor, target.userId, "change the role of");
+
+  // Two checks: the actor may touch this member's current role, and may grant
+  // the requested role. Together they block an admin escalating anyone (or
+  // themselves) to ADMIN or OWNER.
+  assertCanAssignRole(actor.role, target.role);
+  assertCanAssignRole(actor.role, nextRole);
+
+  if (target.role === nextRole) {
+    return { userId: target.userId, role: target.role };
+  }
+
+  const ownerCount = await db.membership.count({
+    where: { workspaceId: actor.workspaceId, role: "OWNER" },
+  });
+
+  if (target.role === "OWNER" && ownerCount <= 1) {
+    throw new AppError(ERROR_CODES.CONFLICT, "A workspace must keep at least one owner.");
+  }
+
+  await db.$transaction(async (tx) => {
+    await tx.membership.update({ where: { id: target.id }, data: { role: nextRole } });
+    // Bump the version so cookies minted under the old role stop working.
+    await tx.user.update({
+      where: { id: target.userId },
+      data: { sessionVersion: { increment: 1 } },
+    });
+    await recordAudit(
+      {
+        workspaceId: actor.workspaceId,
+        actorId: actor.userId,
+        action: "member.role_changed",
+        entity: "Membership",
+        entityId: target.id,
+        metadata: {
+          userId: target.userId,
+          email: target.user.email,
+          from: target.role,
+          to: nextRole,
+        },
+      },
+      tx,
+    );
+  });
+
+  await createNotification({
+    workspaceId: actor.workspaceId,
+    userId: target.userId,
+    type: "MEMBER",
+    title: "Your workspace role changed",
+    body: `${actor.name} changed your role from ${target.role} to ${nextRole} in ${actor.workspaceName}.`,
+    href: "/app/settings/members",
+  }).catch(() => null);
+
+  await enqueueMemberEmail(
+    actor,
+    target.userId,
+    target.user.email,
+    "member.role_changed",
+    nextRole,
+  );
+
+  return { userId: target.userId, role: nextRole };
+}
+
+export async function removeMember(
+  actor: Actor,
+  membershipId: string,
+): Promise<{ userId: string }> {
+  const target = await findMemberOrThrow(actor, membershipId);
+  assertNotSelf(actor, target.userId, "remove");
+
+  const ownerCount = await db.membership.count({
+    where: { workspaceId: actor.workspaceId, role: "OWNER" },
+  });
+  assertCanRemoveMember(actor.role, target.role, ownerCount);
+
+  await db.$transaction(async (tx) => {
+    await tx.membership.delete({ where: { id: target.id } });
+    await tx.user.update({
+      where: { id: target.userId },
+      data: { sessionVersion: { increment: 1 } },
+    });
+    await recordAudit(
+      {
+        workspaceId: actor.workspaceId,
+        actorId: actor.userId,
+        action: "member.removed",
+        entity: "Membership",
+        entityId: target.id,
+        metadata: { userId: target.userId, email: target.user.email, role: target.role },
+      },
+      tx,
+    );
+  });
+
+  await createNotification({
+    workspaceId: actor.workspaceId,
+    userId: target.userId,
+    type: "MEMBER",
+    title: "Workspace access removed",
+    body: `${actor.name} removed you from ${actor.workspaceName}.`,
+  }).catch(() => null);
+
+  await enqueueMemberEmail(actor, target.userId, target.user.email, "member.removed");
+
+  return { userId: target.userId };
+}
+
+// ---------------------------------------------------------------------------
+// Finding task allocation
+// ---------------------------------------------------------------------------
+
+/** Bound the write fan-out (and the email side effects) of one allocation. */
+const ALLOCATION_BATCH_LIMIT = 100;
+
+export interface AllocateFindingTasksInput {
+  mode: AllocationMode;
+  reassign: boolean;
+  findingIds?: readonly string[];
+}
+
+export interface AllocateTaskGroup {
+  userId: string;
+  name: string;
+  email: string;
+  count: number;
+}
+
+export interface AllocateFindingTasksResult {
+  mode: AllocationMode;
+  allocated: number;
+  skipped: number;
+  byAssignee: AllocateTaskGroup[];
+}
+
+function taskTitleFor(finding: {
+  taskTitle: string | null;
+  obligation: { plainLanguage: string; reference: string };
+}): string {
+  const title = finding.taskTitle?.trim() || finding.obligation.plainLanguage.trim();
+  return (title || `Remediate ${finding.obligation.reference}`).slice(0, 140);
+}
+
+function formatDueDate(value: Date): string {
+  return value.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export async function allocateFindingTasks(
+  actor: Actor,
+  input: AllocateFindingTasksInput,
+): Promise<AllocateFindingTasksResult> {
+  // Allocation policy: only findings that can carry a remediation task are
+  // eligible — approved redlines (APPROVED / APPROVED_WITH_EDITS) and pending
+  // findings whose drafted task title already exists. Rejected and
+  // not-required rows never get an assignee.
+  const requestedIds = input.findingIds ? [...new Set(input.findingIds)] : [];
+
+  const findings = await db.finding.findMany({
+    where: {
+      workspaceId: actor.workspaceId,
+      ...(requestedIds.length > 0 ? { id: { in: requestedIds } } : {}),
+      OR: [
+        { reviewStatus: { in: ["APPROVED", "APPROVED_WITH_EDITS"] } },
+        { reviewStatus: "PENDING_REVIEW", taskTitle: { not: null } },
+      ],
+    },
+    orderBy: [{ severity: "asc" }, { dueDate: "asc" }, { id: "asc" }],
+    take: ALLOCATION_BATCH_LIMIT + 1,
+    select: {
+      id: true,
+      severity: true,
+      dueDate: true,
+      taskTitle: true,
+      taskAssigneeEmail: true,
+      obligation: { select: { reference: true, plainLanguage: true } },
+    },
+  });
+
+  const overflow = Math.max(0, findings.length - ALLOCATION_BATCH_LIMIT);
+  const batch = findings.slice(0, ALLOCATION_BATCH_LIMIT);
+  const foundIds = new Set(findings.map((finding) => finding.id));
+  const missing = requestedIds.filter((id) => !foundIds.has(id)).length;
+  const allocatable = batch.filter((finding) => input.reassign || !finding.taskAssigneeEmail);
+  const skipped = overflow + (batch.length - allocatable.length) + missing;
+
+  const [memberships, loads] = await Promise.all([
+    db.membership.findMany({
+      where: { workspaceId: actor.workspaceId },
+      select: {
+        userId: true,
+        role: true,
+        user: { select: { name: true, email: true } },
+      },
+      orderBy: [{ createdAt: "asc" }, { userId: "asc" }],
+    }),
+    openTaskCountsByEmail(actor.workspaceId),
+  ]);
+
+  if (allocatable.length === 0) {
+    return { mode: input.mode, allocated: 0, skipped, byAssignee: [] };
+  }
+
+  if (memberships.length === 0) {
+    throw new AppError(
+      ERROR_CODES.CONFLICT,
+      "Invite a workspace member before allocating remediation tasks.",
+    );
+  }
+
+  const members: AllocationMember[] = memberships.map((membership) => ({
+    userId: membership.userId,
+    name: membership.user.name ?? membership.user.email,
+    email: membership.user.email,
+    role: membership.role,
+    openTasks: loads.get(membership.user.email.toLowerCase()) ?? 0,
+  }));
+
+  const assignments = allocateFindings({
+    members,
+    findings: allocatable.map((finding) => ({
+      id: finding.id,
+      title: taskTitleFor(finding),
+      severity: finding.severity,
+      dueDate: finding.dueDate,
+    })),
+    mode: input.mode,
+  });
+
+  if (assignments.length === 0) {
+    return { mode: input.mode, allocated: 0, skipped, byAssignee: [] };
+  }
+
+  const byFindingId = new Map(allocatable.map((finding) => [finding.id, finding]));
+
+  await db.$transaction(
+    async (tx) => {
+      for (const assignment of assignments) {
+        const finding = byFindingId.get(assignment.findingId);
+        await tx.finding.updateMany({
+          where: { id: assignment.findingId, workspaceId: actor.workspaceId },
+          data: {
+            taskAssignee: assignment.name,
+            taskAssigneeEmail: assignment.email,
+            // Assign now, due when the obligation is due unless a task date exists.
+            taskDueDate: finding?.dueDate ?? null,
+            // Materialise a title so the finding detail and email never show a
+            // bare obligation when the pipeline left taskTitle empty.
+            ...(finding && !finding.taskTitle ? { taskTitle: taskTitleFor(finding) } : {}),
+          },
+        });
+      }
+    },
+    { maxWait: 30_000, timeout: 120_000 },
+  );
+
+  const groups = new Map<string, AllocateTaskGroup>();
+  for (const assignment of assignments) {
+    const group = groups.get(assignment.userId) ?? {
+      userId: assignment.userId,
+      name: assignment.name,
+      email: assignment.email,
+      count: 0,
+    };
+    group.count += 1;
+    groups.set(assignment.userId, group);
+  }
+
+  const byAssignee = [...groups.values()].sort(
+    (left, right) => right.count - left.count || (left.userId < right.userId ? -1 : 1),
+  );
+
+  // One audit row per batch instead of per finding keeps the trail readable.
+  await recordAudit({
+    workspaceId: actor.workspaceId,
+    actorId: actor.userId,
+    action: "finding.tasks_allocated",
+    entity: "Finding",
+    metadata: {
+      mode: input.mode,
+      reassign: input.reassign,
+      allocated: assignments.length,
+      skipped,
+      assignees: byAssignee.map((group) => ({ userId: group.userId, count: group.count })),
+    },
+  });
+
+  await Promise.all(
+    byAssignee.map((group) =>
+      createNotification({
+        workspaceId: actor.workspaceId,
+        userId: group.userId,
+        type: "ASSIGNMENT",
+        title:
+          group.count === 1
+            ? "A remediation task was assigned to you"
+            : `${group.count} remediation tasks were assigned to you`,
+        body: `${actor.name} allocated ${
+          group.count === 1 ? "a remediation task" : `${group.count} remediation tasks`
+        } to you. Open Findings to review citations and deadlines.`,
+        href: "/app/findings",
+      }).catch(() => null),
+    ),
+  );
+
+  // One summary email per assignee, keyed by the exact set of findings so a
+  // retried request cannot mail the same person twice for the same work.
+  for (const group of byAssignee) {
+    const own = assignments.filter((assignment) => assignment.userId === group.userId);
+    const first = own[0] ? byFindingId.get(own[0].findingId) : undefined;
+    if (!first) {
+      continue;
+    }
+
+    const dueDate = own.reduce<Date>((earliest, assignment) => {
+      const finding = byFindingId.get(assignment.findingId);
+      return finding && finding.dueDate < earliest ? finding.dueDate : earliest;
+    }, first.dueDate);
+
+    const setId = createHash("sha256")
+      .update(
+        own
+          .map((assignment) => assignment.findingId)
+          .sort()
+          .join(","),
+      )
+      .digest("hex")
+      .slice(0, 32);
+
+    try {
+      await enqueueEmail({
+        event: "finding.remediation_task",
+        to: group.email,
+        userId: group.userId,
+        workspaceId: actor.workspaceId,
+        idempotencyKey: `allocation:${actor.workspaceId}:${group.userId}:${setId}`,
+        payload: {
+          assigneeName: group.name,
+          workspaceName: actor.workspaceName,
+          taskTitle: taskTitleFor(first),
+          findingReference: `${first.obligation.reference}${
+            group.count > 1 ? ` (+${group.count - 1} more)` : ""
+          }`,
+          dueDate: formatDueDate(dueDate),
+          reviewerName: actor.name,
+          workspaceUrl: `${env.APP_URL}/app/findings`,
+        },
+      });
+    } catch (error) {
+      logger.warn(
+        {
+          userId: group.userId,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        },
+        "allocation email enqueue failed",
+      );
+    }
+  }
+
+  return { mode: input.mode, allocated: assignments.length, skipped, byAssignee };
 }

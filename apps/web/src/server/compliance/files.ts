@@ -45,8 +45,15 @@ export interface ArchiveFileInput {
 
 function cleanFilename(value: string): string {
   const base = value.split(/[\\/]/).pop() ?? "document.pdf";
-  const safe = base.replace(/[^\w.\- ()]+/g, "-").slice(0, 140).trim();
-  return safe.length > 0 ? (safe.toLowerCase().endsWith(".pdf") ? safe : `${safe}.pdf`) : "document.pdf";
+  const safe = base
+    .replace(/[^\w.\- ()]+/g, "-")
+    .slice(0, 140)
+    .trim();
+  return safe.length > 0
+    ? safe.toLowerCase().endsWith(".pdf")
+      ? safe
+      : `${safe}.pdf`
+    : "document.pdf";
 }
 
 /**
@@ -55,9 +62,7 @@ function cleanFilename(value: string): string {
  * configured. A missing or failing provider is logged and does not destroy the
  * ingested document; the archive copy remains the source of truth for the demo.
  */
-export async function archiveDocumentFile(
-  input: ArchiveFileInput,
-): Promise<ArchivedDocumentFile> {
+export async function archiveDocumentFile(input: ArchiveFileInput): Promise<ArchivedDocumentFile> {
   if (input.bytes.byteLength === 0) {
     throw new IngestionError("INVALID_PDF", "The PDF is empty.");
   }
@@ -146,8 +151,7 @@ export async function archiveDocumentFile(
       {
         workspaceId: input.workspaceId,
         errorName: error instanceof Error ? error.name : "UnknownError",
-        code:
-          error instanceof IngestionError ? error.ingestionCode : "STORAGE_MIRROR_UNAVAILABLE",
+        code: error instanceof IngestionError ? error.ingestionCode : "STORAGE_MIRROR_UNAVAILABLE",
       },
       "storage mirror unavailable; PDF kept in the workspace archive",
     );

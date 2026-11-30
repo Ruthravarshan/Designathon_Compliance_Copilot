@@ -67,6 +67,8 @@ export interface StorageEntry {
   modifiedAt?: string;
   webUrl?: string;
   path?: string;
+  /** True only for PDF circulars; set when listings are served to the browser. */
+  importable?: boolean;
 }
 
 export interface StorageListInput {

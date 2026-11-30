@@ -78,7 +78,10 @@ export async function indexDocument(input: {
       }
     } catch (error) {
       logger.warn(
-        { documentId: document.id, errorName: error instanceof Error ? error.name : "UnknownError" },
+        {
+          documentId: document.id,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        },
         "could not read existing clauses; re-embedding",
       );
     }

@@ -4,6 +4,7 @@ import { AssistantPanel } from "@/components/assistant-panel";
 import { UnauthorizedState } from "@/components/unauthorized-state";
 import { Badge } from "@/components/ui/badge";
 import { actorCan, getActor } from "@/server/auth/actor";
+import { listThreads } from "@/server/assistant/threads";
 import { assistantModel, isGeminiConfigured } from "@/server/llm/qa";
 
 export const metadata: Metadata = { title: "Policy Q&A" };
@@ -24,6 +25,7 @@ export default async function AssistantPage() {
   }
 
   const grounded = isGeminiConfigured();
+  const threads = await listThreads(actor);
 
   return (
     <div className="space-y-6">
@@ -46,7 +48,11 @@ export default async function AssistantPage() {
         </Badge>
       </header>
 
-      <AssistantPanel grounded={grounded} model={grounded ? assistantModel() : null} />
+      <AssistantPanel
+        grounded={grounded}
+        model={grounded ? assistantModel() : null}
+        initialThreads={threads}
+      />
     </div>
   );
 }

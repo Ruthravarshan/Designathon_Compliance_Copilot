@@ -4,6 +4,7 @@ import { WorkbenchShell, type WorkbenchNavItem } from "@/components/shell/workbe
 import { parseThemeCookie, THEME_COOKIE_NAME } from "@/components/theme/theme";
 import { env } from "@/lib/env";
 import { actorCan, getActor } from "@/server/auth/actor";
+import { listNotifications } from "@/server/notifications/service";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const cookieStore = await cookies();
   const initialTheme = parseThemeCookie(cookieStore.get(THEME_COOKIE_NAME)?.value, "light");
+
+  const { items: notifications, unread: unreadNotifications } = await listNotifications({
+    workspaceId: actor.workspaceId,
+    userId: actor.userId,
+    limit: 8,
+  });
 
   const navItems: WorkbenchNavItem[] = [
     { href: "/app", label: "Overview", group: "Workbench", icon: "overview", exact: true },
@@ -81,6 +88,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...(actorCan(actor, "audit:read")
       ? [
           {
+            href: "/app/changes",
+            label: "Change history",
+            group: "Governance" as const,
+            icon: "history" as const,
+          },
+          {
             href: "/app/audit",
             label: "Audit trail",
             group: "Governance" as const,
@@ -98,6 +111,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           },
         ]
       : []),
+    ...(actorCan(actor, "member:read")
+      ? [
+          {
+            href: "/app/settings/members",
+            label: "Members",
+            group: "Governance" as const,
+            icon: "members" as const,
+          },
+        ]
+      : []),
+    {
+      href: "/app/notifications",
+      label: "Notifications",
+      group: "Account" as const,
+      icon: "notifications" as const,
+    },
   ];
 
   return (
@@ -112,6 +141,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       }}
       navItems={navItems}
       initialTheme={initialTheme}
+      unreadNotifications={unreadNotifications}
+      notifications={notifications.map((item) => ({
+        id: item.id,
+        type: item.type,
+        title: item.title,
+        body: item.body,
+        href: item.href,
+        readAt: item.readAt ? item.readAt.toISOString() : null,
+        createdAt: item.createdAt.toISOString(),
+      }))}
     >
       {children}
     </WorkbenchShell>

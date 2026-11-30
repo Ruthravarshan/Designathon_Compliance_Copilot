@@ -89,6 +89,24 @@ proxy.
 archives the PDF, embeds it, and links the record back to the storage item (`storageItemId`,
 `storageWebUrl`).
 
+## Library with policies but no PDFs
+
+The connected SharePoint library is often a policy repository: Word files, spreadsheets, and
+presentations, but no regulator circulars. Browse lists every entry and classifies it as a PDF, a
+policy document, or another file using the content type and filename extension. Only PDF rows offer
+**Import**; every other file keeps a visible kind badge and a stated reason, and its Import control
+stays disabled. This is a labelling change only — document support is still PDF-only.
+
+The import endpoint enforces the same rule. The browser sends the entry's `filename` and
+`contentType`, so a non-PDF is rejected with a clear `BAD_REQUEST` before any Microsoft Graph call.
+If those fields are absent, the provider's `stat()` name is checked before the file bytes are read,
+and the existing `%PDF-` header check still runs. The SSRF and 20 MB size guards are unchanged.
+
+When a folder contains files but no PDFs, `/api/storage/browse` returns a `summary` with
+`total`/`pdfs`/`docs`/`folders`/`other` counts plus an `emptyMessage`, and marks each entry with
+`importable`. The settings page shows a calm notice that explains the folder, links to
+**/app/circulars/new** for URL or PDF ingest, and points internal policies to **/app/policies**.
+
 ## 7. Keep pgvector in step with storage (every 30 minutes)
 
 `/api/cron/storage` runs `syncAllWorkspaceStorage()`. For every document that has a `storageItemId`

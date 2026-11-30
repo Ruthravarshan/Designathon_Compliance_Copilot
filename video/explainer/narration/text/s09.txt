@@ -1,0 +1,1 @@
+Watch runs check the regulator sources you track. New documents are checksummed against what you already hold, so the same circular is never ingested twice. Owners see run history and posture alerts. Email follows the work: circular received, decision recorded, assignment created. Everything lands in the outbox, with preferences and suppression respected.

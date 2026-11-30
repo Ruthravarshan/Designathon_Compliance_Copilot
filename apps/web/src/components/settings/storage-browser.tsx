@@ -5,13 +5,22 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  File,
   FilePdf,
+  FileText,
   FolderSimple,
   HardDrives,
   SpinnerGap,
   WarningCircle,
 } from "@phosphor-icons/react";
+import {
+  classifyStorageEntry,
+  summarizeStorageEntries,
+  type StorageEntryClassification,
+  type StorageEntrySummary,
+} from "@/lib/storage/entries";
 import { Badge } from "@/components/ui/badge";
+import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 
@@ -31,12 +40,15 @@ interface Entry {
   contentType?: string;
   modifiedAt?: string;
   webUrl?: string;
+  path?: string;
+  importable?: boolean;
 }
 
 interface BrowseResponse {
   data?: {
     connection: { id: string; provider: string };
     entries: Entry[];
+    summary?: StorageEntrySummary;
     nextPageToken?: string;
   };
   error?: { message?: string; requestId?: string };
@@ -55,6 +67,18 @@ const PROVIDER_LABEL: Record<string, string> = {
   SHAREPOINT: "SharePoint",
   GOOGLE_DRIVE: "Google Drive",
   SUPABASE_STORAGE: "Supabase Storage",
+};
+
+const KIND_LABEL: Record<StorageEntryClassification["kind"], string> = {
+  pdf: "PDF",
+  doc: "Policy doc",
+  other: "Other file",
+};
+
+const KIND_TONE: Record<StorageEntryClassification["kind"], "brand" | "outline" | "neutral"> = {
+  pdf: "brand",
+  doc: "outline",
+  other: "neutral",
 };
 
 function today(): string {
@@ -141,7 +165,9 @@ export function StorageBrowser({
           setError(body.error?.message ?? "That folder could not be listed.");
           return;
         }
-        setEntries(pageToken ? (current) => [...current, ...body.data!.entries] : body.data.entries);
+        setEntries(
+          pageToken ? (current) => [...current, ...body.data!.entries] : body.data.entries,
+        );
         setNextPageToken(body.data.nextPageToken);
       } catch {
         setEntries([]);
@@ -187,6 +213,8 @@ export function StorageBrowser({
         body: JSON.stringify({
           connectionId,
           itemId: form.entry.id,
+          filename: form.entry.name,
+          ...(form.entry.contentType ? { contentType: form.entry.contentType } : {}),
           regulator: form.regulator,
           reference: form.reference.trim(),
           title: form.title.trim(),
@@ -211,16 +239,17 @@ export function StorageBrowser({
     }
   }
 
-  const pdfEntries = useMemo(
+  const rows = useMemo(
     () =>
-      entries.filter(
-        (entry) =>
-          entry.kind === "folder" ||
-          entry.name.toLowerCase().endsWith(".pdf") ||
-          entry.contentType === "application/pdf",
-      ),
+      entries.map((entry, index) => ({
+        entry,
+        classification: classifyStorageEntry(entry),
+        reasonId: `storage-entry-reason-${index}`,
+      })),
     [entries],
   );
+
+  const summary = useMemo(() => summarizeStorageEntries(entries), [entries]);
 
   if (connections.length === 0) {
     return null;
@@ -235,8 +264,9 @@ export function StorageBrowser({
             Browse and import
           </p>
           <p className="mt-1.5 max-w-[64ch] text-xs leading-relaxed text-muted">
-            Pick the official PDF already stored in {PROVIDER_LABEL[connections[0]?.provider ?? ""] ?? "your storage"}.
-            Importing extracts its text, embeds the clauses, and links the archived copy.
+            Browse the connected folder. Rows are labelled PDF, Policy doc, or Other file; only PDF
+            circulars can be imported. Importing extracts the text, embeds the clauses, and links
+            the archived copy.
           </p>
         </div>
         <Select
@@ -254,7 +284,10 @@ export function StorageBrowser({
         </Select>
       </div>
 
-      <nav aria-label="Folder path" className="mt-4 flex flex-wrap items-center gap-1 text-xs text-muted">
+      <nav
+        aria-label="Folder path"
+        className="mt-4 flex flex-wrap items-center gap-1 text-xs text-muted"
+      >
         {trail.map((crumb, index) => (
           <span key={`${crumb.id ?? "root"}-${index}`} className="inline-flex items-center gap-1">
             {index > 0 ? <span aria-hidden="true">/</span> : null}
@@ -262,9 +295,7 @@ export function StorageBrowser({
               type="button"
               onClick={() => goTo(index)}
               className={
-                index === trail.length - 1
-                  ? "font-medium text-fg"
-                  : "hover:text-fg hover:underline"
+                index === trail.length - 1 ? "font-medium text-fg" : "hover:text-fg hover:underline"
               }
             >
               {crumb.name}
@@ -278,7 +309,12 @@ export function StorageBrowser({
           role="alert"
           className="mt-4 flex items-start gap-2 rounded-xl border border-danger/35 bg-danger/10 px-4 py-3 text-xs text-fg"
         >
-          <WarningCircle size={15} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0 text-danger" />
+          <WarningCircle
+            size={15}
+            weight="fill"
+            aria-hidden="true"
+            className="mt-0.5 shrink-0 text-danger"
+          />
           <span>{error}</span>
         </div>
       ) : null}
@@ -299,33 +335,98 @@ export function StorageBrowser({
         </div>
       ) : null}
 
+      {!loading && summary.pdfs === 0 && summary.total > 0 ? (
+        <div role="status" className="mt-4 rounded-xl border border-brand/25 bg-brand/5 px-4 py-4">
+          <p className="text-sm font-medium text-fg">No PDF circulars in this folder</p>
+          <p className="mt-1 max-w-[70ch] text-xs leading-relaxed text-muted">
+            {summary.emptyMessage ??
+              "Open a subfolder, or ingest a circular by URL or upload a PDF."}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <LinkButton href="/app/circulars/new" size="sm">
+              Ingest a circular by URL or PDF
+            </LinkButton>
+            <Link
+              href="/app/policies"
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-fg hover:underline"
+            >
+              Internal policies live under Policies
+              <ArrowRight size={11} weight="bold" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
       <div className="mt-4 overflow-hidden rounded-xl border border-line">
         {loading && entries.length === 0 ? (
           <div className="flex items-center gap-2 px-4 py-6 text-xs text-muted">
             <SpinnerGap size={14} weight="bold" className="animate-spin" aria-hidden="true" />
             Listing folder
           </div>
-        ) : pdfEntries.length === 0 ? (
+        ) : rows.length === 0 ? (
           <p className="px-4 py-6 text-xs text-muted">
-            No PDFs in this folder. Open a subfolder or upload the PDF in the circular ingest form.
+            This folder is empty. Open a subfolder, or{" "}
+            <Link href="/app/circulars/new" className="font-medium text-brand hover:underline">
+              ingest a circular by URL or PDF
+            </Link>
+            .
           </p>
         ) : (
           <ul className="divide-y divide-line">
-            {pdfEntries.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <span className="flex min-w-0 items-center gap-2 text-sm text-fg">
-                  {entry.kind === "folder" ? (
-                    <FolderSimple size={16} weight="bold" aria-hidden="true" className="shrink-0 text-muted" />
-                  ) : (
-                    <FilePdf size={16} weight="bold" aria-hidden="true" className="shrink-0 text-brand" />
-                  )}
-                  <span className="truncate">{entry.name}</span>
-                  {entry.modifiedAt ? (
-                    <span className="hidden shrink-0 font-mono text-[10px] text-muted sm:inline">
-                      {entry.modifiedAt.slice(0, 10)}
-                    </span>
+            {rows.map(({ entry, classification, reasonId }) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-start justify-between gap-2 px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-fg">
+                    {entry.kind === "folder" ? (
+                      <FolderSimple
+                        size={16}
+                        weight="bold"
+                        aria-hidden="true"
+                        className="shrink-0 text-muted"
+                      />
+                    ) : classification.kind === "pdf" ? (
+                      <FilePdf
+                        size={16}
+                        weight="bold"
+                        aria-hidden="true"
+                        className="shrink-0 text-brand"
+                      />
+                    ) : classification.kind === "doc" ? (
+                      <FileText
+                        size={16}
+                        weight="bold"
+                        aria-hidden="true"
+                        className="shrink-0 text-muted"
+                      />
+                    ) : (
+                      <File
+                        size={16}
+                        weight="bold"
+                        aria-hidden="true"
+                        className="shrink-0 text-muted"
+                      />
+                    )}
+                    <span className="truncate">{entry.name}</span>
+                    <Badge
+                      tone={entry.kind === "folder" ? "outline" : KIND_TONE[classification.kind]}
+                    >
+                      {entry.kind === "folder" ? "Folder" : KIND_LABEL[classification.kind]}
+                    </Badge>
+                    {entry.modifiedAt ? (
+                      <span className="hidden shrink-0 font-mono text-[10px] text-muted sm:inline">
+                        {entry.modifiedAt.slice(0, 10)}
+                      </span>
+                    ) : null}
+                  </span>
+                  {entry.kind !== "folder" && !classification.importable ? (
+                    <p id={reasonId} className="mt-1 pl-6 text-[11px] leading-relaxed text-muted">
+                      {classification.reason}
+                    </p>
                   ) : null}
-                </span>
+                </div>
                 {entry.kind === "folder" ? (
                   <button
                     type="button"
@@ -336,17 +437,29 @@ export function StorageBrowser({
                     <ArrowRight size={11} weight="bold" aria-hidden="true" />
                   </button>
                 ) : canManage ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setImportedId(null);
-                      setImportError(null);
-                      setForm(buildForm(entry));
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1 text-[11px] font-medium text-brand-ink hover:bg-brand-hover"
-                  >
-                    Import
-                  </button>
+                  classification.importable ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImportedId(null);
+                        setImportError(null);
+                        setForm(buildForm(entry));
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1 text-[11px] font-medium text-brand-ink hover:bg-brand-hover"
+                    >
+                      Import
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      aria-describedby={reasonId}
+                      title={classification.reason}
+                      className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-medium text-muted disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Import
+                    </button>
+                  )
                 ) : (
                   <Badge tone="outline">Read only</Badge>
                 )}
@@ -453,7 +566,12 @@ export function StorageBrowser({
               role="alert"
               className="flex items-start gap-2 rounded-xl border border-danger/35 bg-danger/10 px-4 py-3 text-xs text-fg"
             >
-              <WarningCircle size={15} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0 text-danger" />
+              <WarningCircle
+                size={15}
+                weight="fill"
+                aria-hidden="true"
+                className="mt-0.5 shrink-0 text-danger"
+              />
               <span>{importError}</span>
             </div>
           ) : null}

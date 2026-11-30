@@ -206,4 +206,3 @@ export async function extractDocument(fetched: FetchedBytes): Promise<ExtractedD
 export function decodeHtml(fetched: FetchedBytes): string {
   return decodeHtmlBytes(fetched.bytes);
 }
-

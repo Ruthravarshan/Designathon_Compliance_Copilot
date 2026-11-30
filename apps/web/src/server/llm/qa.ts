@@ -5,7 +5,8 @@ import {
   type GroundedCandidate,
   type GroundedPassage,
 } from "@/lib/compliance/qa-grounding";
-import { isAllowedModel } from "./prompt";
+import { generateJsonWithCompatibleGateway } from "./openai-compatible";
+import { DEFAULT_GEMINI_MODEL, resolveAgentModel, resolveModelProvider } from "./registry";
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_TIMEOUT_MS = 12_000;
@@ -17,7 +18,7 @@ const MAX_RETRY_AFTER_MS = 10_000;
 // Measured on a real 6-passage payload: flash-latest answers in 1-3s. The 2.x
 // family is retired (404) and 3.5-flash is quota-limited on this project, so the
 // rolling alias is the safest default.
-export const DEFAULT_ASSISTANT_MODEL = "gemini-flash-latest";
+export const DEFAULT_ASSISTANT_MODEL = DEFAULT_GEMINI_MODEL;
 export const ASSISTANT_PROMPT_VERSION = "assistant-v1";
 
 export class AssistantGenerationError extends Error {
@@ -74,14 +75,21 @@ export interface GroundedAnswerOptions {
   maxOutputTokens?: number;
 }
 
+/**
+ * True when the configured assistant route has a usable provider. The name is
+ * kept for existing call sites; an OpenAI-compatible gateway counts too.
+ */
 export function isGeminiConfigured(): boolean {
-  return z.string().trim().min(1).safeParse(process.env.GEMINI_API_KEY).success;
+  return resolveAgentModel("assistant").configured;
 }
 
-/** Only allowlisted models can be selected; anything else falls back to the default. */
+export function isAssistantConfigured(): boolean {
+  return isGeminiConfigured();
+}
+
+/** The allowlisted model id for the assistant agent (provider-agnostic). */
 export function assistantModel(): string {
-  const configured = process.env.ASSISTANT_MODEL?.trim();
-  return configured && isAllowedModel(configured) ? configured : DEFAULT_ASSISTANT_MODEL;
+  return resolveAgentModel("assistant").model;
 }
 
 function escapeData(text: string): string {
@@ -171,7 +179,78 @@ export async function answerWithGrounding(
   input: GroundedAnswerInput,
   options: GroundedAnswerOptions = {},
 ): Promise<GroundedAnswerResult> {
-  if (!isAllowedModel(input.model)) {
+  const provider = resolveModelProvider(input.model);
+  if (!provider) {
+    throw new AssistantGenerationError("NOT_CONFIGURED", "The assistant model is not allowed.");
+  }
+
+  return provider === "gemini"
+    ? answerWithGeminiGrounding(input, options)
+    : answerWithCompatibleGrounding(input, options);
+}
+
+async function answerWithCompatibleGrounding(
+  input: GroundedAnswerInput,
+  options: GroundedAnswerOptions,
+): Promise<GroundedAnswerResult> {
+  try {
+    const generated = await generateJsonWithCompatibleGateway(
+      {
+        model: input.model,
+        systemInstruction: GROUNDED_SYSTEM_INSTRUCTION,
+        prompt: buildGroundedPrompt(input.question, input.passages),
+      },
+      {
+        fetch: options.fetch,
+        now: options.now,
+        sleep: options.sleep,
+        maxAttempts: options.maxAttempts,
+        timeoutMs: options.timeoutMs,
+        maxOutputTokens: options.maxOutputTokens,
+      },
+    );
+
+    let json: unknown;
+    try {
+      json = JSON.parse(generated.text);
+    } catch {
+      throw new AssistantGenerationError(
+        "GENERATION_FAILED",
+        "The grounded answer could not be generated.",
+      );
+    }
+    const candidate = groundedCandidateSchema.safeParse(json);
+    if (!candidate.success) {
+      throw new AssistantGenerationError(
+        "GENERATION_FAILED",
+        "The grounded answer could not be generated.",
+      );
+    }
+
+    return {
+      candidate: candidate.data,
+      model: input.model,
+      promptVersion: ASSISTANT_PROMPT_VERSION,
+      latencyMs: generated.latencyMs,
+      promptTokens: generated.promptTokens,
+      completionTokens: generated.completionTokens,
+    };
+  } catch (error) {
+    if (error instanceof AssistantGenerationError) {
+      throw error;
+    }
+    throw new AssistantGenerationError(
+      "GENERATION_FAILED",
+      "The grounded answer could not be generated.",
+    );
+  }
+}
+
+async function answerWithGeminiGrounding(
+  input: GroundedAnswerInput,
+  options: GroundedAnswerOptions = {},
+): Promise<GroundedAnswerResult> {
+  if (resolveModelProvider(input.model) !== "gemini") {
     throw new AssistantGenerationError("NOT_CONFIGURED", "The assistant model is not allowed.");
   }
 

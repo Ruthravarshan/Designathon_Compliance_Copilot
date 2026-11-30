@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, EnvelopeSimple, HardDrives } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, EnvelopeSimple, HardDrives, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import { PersonalSettingsClient } from "@/components/settings/personal-settings-client";
 import { parseThemeCookie, THEME_COOKIE_NAME } from "@/components/theme/theme";
 import { Card } from "@/components/ui/card";
@@ -22,6 +22,7 @@ export default async function PersonalSettingsPage() {
   const initialTheme = parseThemeCookie(cookieStore.get(THEME_COOKIE_NAME)?.value, "light");
   const canManageEmail = actorCan(actor, "email:send");
   const canManageStorage = actorCan(actor, "storage:manage");
+  const canViewMembers = actorCan(actor, "member:read");
 
   return (
     <div className="space-y-6">
@@ -35,8 +36,31 @@ export default async function PersonalSettingsPage() {
         initialTheme={initialTheme}
       />
 
-      {canManageEmail || canManageStorage ? (
+      {canManageEmail || canManageStorage || canViewMembers ? (
         <div className="mx-auto grid max-w-[640px] gap-4">
+          {canViewMembers ? (
+            <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex size-9 items-center justify-center rounded-full bg-brand/10 text-brand dark:text-accent">
+                  <UsersThree size={18} weight="bold" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-fg">Workspace members</p>
+                  <p className="text-xs text-muted">
+                    Review roles, remove access, and see each person&apos;s open task load.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/app/settings/members"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-xs font-medium text-fg transition-colors hover:border-muted/60 hover:bg-surface-2"
+              >
+                Open members
+                <ArrowRight size={13} weight="bold" aria-hidden="true" />
+              </Link>
+            </Card>
+          ) : null}
+
           {canManageEmail ? (
             <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
               <div className="flex items-center gap-3">

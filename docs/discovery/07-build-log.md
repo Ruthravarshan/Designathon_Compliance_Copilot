@@ -323,3 +323,43 @@ curl -i https://<project>.vercel.app/api/health
   marked `SKIPPED` for embeddings until quota resets or a billed key is supplied; retrieval during
   the e2e run was lexical over the full corpus and citations, PDF proxy, copy formats, email and
   tenant isolation all passed on that path.
+
+## 2026-11-30 — Notification centre, members, history, multi-model, storage honesty
+
+- **In-app notifications:** new `Notification` model (per-user, workspace-scoped, unique `dedupeKey`)
+  with a service (`createNotification`, `notifyUsers`, resolve/mark/delete) and event fan-out for
+  ingestion, review decisions, watchdog runs, and policy checks. Failures are logged and swallowed so
+  a notification can never fail the business write. UI: notifications page, bell in the shell, unread
+  count, mark-one/mark-all with `aria-live` announcements.
+- **Members and allocation:** settings members page plus `GET/PATCH/DELETE /api/members*` with
+  escalation guards, last-owner protection, self-change blocks, session-version bump, audit row,
+  email, and an in-app `MEMBER` notification. `POST /api/findings/allocate` batch-assigns remediation
+  tasks (`least_loaded` or `round_robin`, deterministic fairness, 100-finding cap) with one audit row
+  per batch, ASSIGNMENT notifications, and grouped idempotent emails.
+- **Change history:** `/app/changes` projects audit rows + regulatory revisions + review events +
+  watch runs + policy checks into one workspace-scoped timeline (owner/admin only), linked in the
+  Governance nav.
+- **Q&A history:** `AssistantThread`/`AssistantMessage` tables, ownership-scoped CRUD
+  (`/api/assistant/threads`), lazy thread creation from ask, stored answers with citations,
+  confidence, mode, model, latency, and prompt version. Sidebar resume/rename/delete on desktop and
+  in a mobile sheet.
+- **Multi-model agent routing:** one registry for six agents (assistant, extractor, verifier,
+  summarizer, assigner, digest) with precedence `LLM_AGENT_ROUTES` → `AGENT_MODEL_<AGENT>` →
+  `ASSISTANT_MODEL` → `gemini-flash-latest`; providers are Gemini and an optional OpenAI-compatible
+  gateway. Routing is visible at `/app/architecture`; Gemini remains the only configured provider in
+  this build (ADR 0007).
+- **SharePoint honesty:** the storage browser lists every entry, classifies PDF / policy doc / other
+  file / folder, disables import for non-PDFs with a visible reason, and shows a calm “library has
+  policies but no PDFs” notice linking to manual ingest. The import API rejects non-PDFs before
+  reading bytes.
+- **Repo hygiene:** removed unused `app-shell.tsx`, `nav-config*.ts`, and `components/admin/*`; added
+  `endOfLine: "auto"` to Prettier so LF/CRLF checkouts agree; no dangling references to archived
+  scaffolding docs.
+- **Gates:** `format:check`, `eslint .`, and `tsc --noEmit` exit 0; Vitest 60 files / 542 tests pass;
+  coverage 99.88% statements / 98.17% branches / 100% functions / 99.88% lines; Playwright 21/21
+  (chromium + mobile-chrome) against a reseeded corpus of 7 documents / 807 findings; production
+  build compiles; `npm audit --omit=dev --audit-level=high` reports 0 vulnerabilities.
+- **E2E hardening for the real corpus:** the assistant spec accepts the “Retrieval answer” label when
+  no Gemini key is configured (deterministic fallback is the honest path), and the owner-review spec
+  targets a finding that is still pending review because three findings now share one obligation
+  title.

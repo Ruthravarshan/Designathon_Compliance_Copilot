@@ -6,6 +6,7 @@ import { requireActor } from "@/server/auth/actor";
 import { ingestDocument, listDocuments } from "@/server/compliance/service";
 import { MAX_ARCHIVE_BYTES } from "@/server/compliance/files";
 import { extractDocument } from "@/server/watch/fetch";
+import { notifyDocumentIngested } from "@/server/notifications/events";
 import { assertSameOrigin, enforceLimit, ingestLimiter } from "@/server/rate-limits";
 
 export const runtime = "nodejs";
@@ -163,6 +164,15 @@ export async function POST(request: Request) {
       content: input.content,
       ...(input.clauses ? { clauses: input.clauses } : {}),
       ...(input.file ? { file: input.file } : {}),
+    });
+
+    await notifyDocumentIngested({
+      workspaceId: actor.workspaceId,
+      actorUserId: actor.userId,
+      documentId: result.id,
+      reference: result.reference,
+      title: input.meta.title,
+      findings: result.findings,
     });
 
     return ok(result, { status: 201, headers: apiHeaders(requestId) });

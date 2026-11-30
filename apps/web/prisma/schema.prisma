@@ -147,6 +147,8 @@ model User {
   reviewEvents     ReviewEvent[]   @relation("ReviewActor")
   gmailConnections GmailAccount[]  @relation("GmailConnectedBy")
   storageConnections StorageConnection[] @relation("StorageConnectionCreator")
+  notifications   Notification[]
+  assistantThreads AssistantThread[]
 }
 
 model Workspace {
@@ -171,6 +173,8 @@ model Workspace {
   watchRuns   WatchRun[]
   policyChecks PolicyCheck[]
   revisions   RegulatoryRevision[]
+  notifications Notification[]
+  assistantThreads AssistantThread[]
 }
 
 model Membership {
@@ -619,4 +623,72 @@ model RegulatoryRevision {
 
   @@index([workspaceId, detectedAt])
   @@index([documentId, detectedAt])
+}
+
+enum NotificationType {
+  INGESTION
+  ASSIGNMENT
+  REVIEW
+  POLICY_CHECK
+  WATCH
+  MEMBER
+  SYSTEM
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  workspaceId String
+  userId      String
+  type        NotificationType
+  title       String
+  body        String
+  href        String?
+  dedupeKey   String?          @unique
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, createdAt])
+  @@index([workspaceId, createdAt])
+}
+
+enum AssistantRole {
+  USER
+  ASSISTANT
+}
+
+model AssistantThread {
+  id          String             @id @default(cuid())
+  workspaceId String
+  userId      String
+  title       String
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  messages    AssistantMessage[]
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, workspaceId, updatedAt])
+  @@index([workspaceId, updatedAt])
+}
+
+model AssistantMessage {
+  id            String          @id @default(cuid())
+  threadId      String
+  role          AssistantRole
+  content       String
+  answer        Json?
+  citations     Json?
+  confidence    Float?
+  matched       Boolean?
+  mode          String?
+  model         String?
+  latencyMs     Int?
+  promptVersion String?
+  createdAt     DateTime        @default(now())
+  thread        AssistantThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
 }

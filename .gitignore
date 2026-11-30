@@ -51,6 +51,14 @@ desktop.ini
 # Generated reports
 artifacts/
 
+# Generated video intermediates (reproducible via video/explainer/README.md)
+video/explainer/raw/
+video/explainer/narration/wav/
+video/explainer/narration/narration.wav
+video/_tmp/
+video/_chk/
+video/_vlc_test.mp4
+
 # Deployments
 .vercel
 .netlify

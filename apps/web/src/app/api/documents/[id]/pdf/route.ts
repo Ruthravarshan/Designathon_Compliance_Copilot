@@ -31,7 +31,10 @@ function parseRange(value: string | null, size: number): { start: number; end: n
 
 function safeFilename(name: string | null): string {
   const base = (name ?? "document.pdf").split(/[\\/]/).pop() ?? "document.pdf";
-  const cleaned = base.replace(/[^\w.\- ()]+/g, "-").slice(0, 140).trim();
+  const cleaned = base
+    .replace(/[^\w.\- ()]+/g, "-")
+    .slice(0, 140)
+    .trim();
   return cleaned.length > 0 ? cleaned : "document.pdf";
 }
 
@@ -92,7 +95,10 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     }
 
     if (document.storageConnectionId && document.storageItemId) {
-      const connection = await getStorageConnection(actor.workspaceId, document.storageConnectionId);
+      const connection = await getStorageConnection(
+        actor.workspaceId,
+        document.storageConnectionId,
+      );
       if (connection) {
         // The provider streams the whole file; byte ranges are served from the
         // archived copy above, so this path advertises no range support.

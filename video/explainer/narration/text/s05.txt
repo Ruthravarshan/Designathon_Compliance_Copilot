@@ -1,0 +1,1 @@
+Gaps become findings. Each row carries severity, the mapped policy, a deadline, and a review state. Critical first, then deadline. This is the demo workspace, seeded and badged, not a benchmark. What matters is that order and severity come from rules, not from a model's mood.

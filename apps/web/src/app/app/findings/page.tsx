@@ -9,6 +9,7 @@ import {
   MagnifyingGlass,
 } from "@phosphor-icons/react/dist/ssr";
 import { FindingsExplorer } from "@/components/findings/findings-explorer";
+import { AllocateButton } from "@/components/findings/allocate-button";
 import { UnauthorizedState } from "@/components/unauthorized-state";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -75,6 +76,7 @@ export default async function FindingsPage({
 
   const hasFilters = Boolean(severity || review || cursor);
   const canExport = actorCan(actor, "audit:read");
+  const canReview = actorCan(actor, "finding:review");
 
   return (
     <div className="space-y-6">
@@ -105,6 +107,19 @@ export default async function FindingsPage({
           ) : null}
         </div>
       </header>
+
+      {canReview ? (
+        <Card className="flex flex-col gap-4 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-fg">Allocate remediation tasks</p>
+            <p className="mt-1 max-w-[62ch] text-xs leading-relaxed text-muted">
+              Spread unassigned approved and drafted findings across every workspace member. Each
+              assignee gets an in-app notification and a remediation email.
+            </p>
+          </div>
+          <AllocateButton />
+        </Card>
+      ) : null}
 
       <Card className="p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

@@ -7,6 +7,7 @@ import { assessPolicy, type PolicyAssessment } from "@/lib/policy/check";
 import { db } from "@/server/db";
 import { recordAudit } from "@/server/audit";
 import { enqueueEmail } from "@/server/email/service";
+import { notifyPolicyCheckInApp } from "@/server/notifications/events";
 import type { Actor } from "@/server/auth/actor";
 
 export interface PolicyRow {
@@ -306,6 +307,16 @@ export async function checkPolicyCompliance(
     critical: assessment.critical,
     high: assessment.high,
     overdue: assessment.overdue,
+  });
+
+  await notifyPolicyCheckInApp({
+    workspaceId: actor.workspaceId,
+    actorUserId: actor.userId,
+    checkId: check.id,
+    policyId: policy.id,
+    policyCode: policy.code,
+    result: assessment.result,
+    summary: assessment.summary,
   });
 
   return {

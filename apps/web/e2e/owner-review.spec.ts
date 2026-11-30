@@ -8,7 +8,10 @@ test("owner reviews a critical finding and the decision is audited", async ({ pa
   await page.getByRole("link", { name: "Open findings" }).click();
   await expect(page).toHaveURL(/\/app\/findings$/);
 
-  await page.getByRole("link", { name: /servers located within India/i }).click();
+  await page
+    .getByRole("link", { name: /servers located within India.*pending review/i })
+    .first()
+    .click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     "servers located within India",
   );
