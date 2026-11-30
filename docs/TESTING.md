@@ -25,7 +25,7 @@ This is a release gate, not a target. It applies to `npm run test:coverage`.
   have tests; a new tested module is added to it in the same change as its test.
 - Do not add an exclusion, a waiver, or a trivial test solely to reach the number. A file below the
   line blocks the release.
-- Record the coverage summary and commit id in `docs/discovery/09-release-report.md`.
+- Record the coverage summary and commit id with the release evidence.
 
 Full evaluator checklist: `docs/EVALUATION-CHECKLIST.md`.
 
@@ -150,7 +150,6 @@ T-60 means T-60. Freeze features. No refactors.
 | T-22   | Manual golden path with seed data; check empty and error states     | Product  |
 | T-18   | Keyboard and contrast spot check; mobile width check                | Design   |
 | T-14   | `npm run release:check` (or stepwise if already run)                | Lead     |
-| T-10   | Write `docs/discovery/09-release-report.md` with evidence           | Lead     |
 | T-8    | Rehearsal one from a cold start                                     | Everyone |
 | T-4    | Fix only demo blockers; re-run affected checks                      | Engineer |
 | T-2    | Rehearsal two; confirm fallback recording                           | Everyone |
@@ -158,51 +157,6 @@ T-60 means T-60. Freeze features. No refactors.
 
 If a check fails at T-20, fix the smallest blocker and re-run that check plus the golden path. Do not
 refactor.
-
-## Release report template
-
-Write to `docs/discovery/09-release-report.md`:
-
-```md
-# Release report
-
-- Commit:
-- Deployed URL:
-- Timestamp:
-- Node / browser:
-
-## Gate results
-
-| Check | Result | Evidence |
-| --- | --- | --- |
-| Format | | |
-| Lint | | |
-| Typecheck | | |
-| Unit | | |
-| Coverage (>= 95%) | | |
-| Build | | |
-| E2E | | |
-| Audit | | |
-| Deployed smoke | | |
-| Golden path | | |
-| A11y | | |
-| Load smoke | | |
-
-## Waivers
-
-- Check:
-- Reason:
-- Risk:
-- Owner:
-
-## Known limitations
-
-- ...
-
-## Rollback
-
-- ...
-```
 
 ## Flake policy
 

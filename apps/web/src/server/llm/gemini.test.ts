@@ -55,7 +55,7 @@ describe("Gemini adapter", () => {
   it("fails closed with no key and a disallowed model", async () => {
     await expect(
       generateExtraction(
-        { prompt: "x", model: "gemini-2.5-flash" },
+        { prompt: "x", model: "gemini-flash-latest" },
         options({ apiKey: undefined }),
       ),
     ).rejects.toMatchObject({ ingestionCode: "INTEGRATION_NOT_CONFIGURED" });
@@ -71,12 +71,12 @@ describe("Gemini adapter", () => {
       return response(body(candidate));
     };
     const result = await generateExtraction(
-      { prompt: "extract this", model: "gemini-2.5-flash" },
+      { prompt: "extract this", model: "gemini-flash-latest" },
       options({ fetch: fetchMock as unknown as typeof globalThis.fetch }),
     );
 
     expect(result).toMatchObject({
-      model: "gemini-2.5-flash",
+      model: "gemini-flash-latest",
       promptVersion: "extract-v1",
       latencyMs: 0,
       promptTokens: 12,
@@ -84,7 +84,7 @@ describe("Gemini adapter", () => {
     });
     expect(result.candidate.title).toBe("Circular");
     expect(calls[0]?.url).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
     );
     expect((calls[0]?.init.headers as Record<string, string>)["x-goog-api-key"]).toBe(
       "test-key-value",
@@ -104,7 +104,7 @@ describe("Gemini adapter", () => {
       return response(body(candidate));
     };
     await generateExtraction(
-      { prompt: "x", model: "gemini-2.5-flash" },
+      { prompt: "x", model: "gemini-flash-latest" },
       options({ authMode: "bearer", fetch: fetchMock as unknown as typeof globalThis.fetch }),
     );
     expect(seen.authorization).toBe("Bearer test-key-value");
@@ -121,7 +121,7 @@ describe("Gemini adapter", () => {
         : response(body(candidate));
     };
     const result = await generateExtraction(
-      { prompt: "x", model: "gemini-2.5-flash" },
+      { prompt: "x", model: "gemini-flash-latest" },
       options({
         fetch: fetchMock as unknown as typeof globalThis.fetch,
         sleep: async (ms) => {
@@ -143,7 +143,7 @@ describe("Gemini adapter", () => {
       };
       await expect(
         generateExtraction(
-          { prompt: "x", model: "gemini-2.5-flash" },
+          { prompt: "x", model: "gemini-flash-latest" },
           options({ fetch: fetchMock as unknown as typeof globalThis.fetch }),
         ),
       ).rejects.toMatchObject({
@@ -160,7 +160,7 @@ describe("Gemini adapter", () => {
     ]) {
       await expect(
         generateExtraction(
-          { prompt: "x", model: "gemini-2.5-flash" },
+          { prompt: "x", model: "gemini-flash-latest" },
           options({
             fetch: (async () => response(body(payload))) as unknown as typeof globalThis.fetch,
           }),
@@ -175,7 +175,7 @@ describe("Gemini adapter", () => {
     };
     await expect(
       generateExtraction(
-        { prompt: "x", model: "gemini-2.5-flash" },
+        { prompt: "x", model: "gemini-flash-latest" },
         options({ fetch: fetchMock as unknown as typeof globalThis.fetch }),
       ),
     ).rejects.toMatchObject({

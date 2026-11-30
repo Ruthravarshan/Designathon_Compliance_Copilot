@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 
-const BASE_URL = "http://localhost:3000";
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL?.trim() || "http://localhost:3000";
 const WARM_PAGES = ["/app", "/app/findings", "/app/audit", "/app/circulars"];
 
 /**

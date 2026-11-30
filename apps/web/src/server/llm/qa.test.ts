@@ -54,7 +54,7 @@ describe("grounded generation adapter", () => {
   it("fails closed without a key or with a disallowed model", async () => {
     await expect(
       answerWithGrounding(
-        { question: "q", passages, model: "gemini-2.5-flash" },
+        { question: "q", passages, model: "gemini-flash-latest" },
         options({ apiKey: "" }),
       ),
     ).rejects.toMatchObject({ code: "NOT_CONFIGURED" });
@@ -72,12 +72,12 @@ describe("grounded generation adapter", () => {
     };
 
     const result = await answerWithGrounding(
-      { question: "Report <script>alert(1)</script>", passages, model: "gemini-2.5-flash" },
+      { question: "Report <script>alert(1)</script>", passages, model: "gemini-flash-latest" },
       options({ fetch: fetchMock as unknown as typeof globalThis.fetch }),
     );
 
     const call = calls[0]!;
-    expect(call.url).toContain("gemini-2.5-flash:generateContent");
+    expect(call.url).toContain("gemini-flash-latest:generateContent");
     expect((call.init.headers as Record<string, string>)["x-goog-api-key"]).toBe("test-key-value");
 
     const sent = JSON.parse(call.init.body as string) as {
@@ -96,14 +96,14 @@ describe("grounded generation adapter", () => {
       "additionalProperties",
     );
     expect(sent.generationConfig.maxOutputTokens).toBe(1_024);
-    expect(sent.generationConfig.thinkingConfig).toBeUndefined();
+    expect(sent.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
     const prompt = sent.contents[0]?.parts[0]?.text ?? "";
     expect(prompt).toContain('<passage id="1"');
     expect(prompt).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
 
     expect(result.candidate).toEqual(candidate);
     expect(result).toMatchObject({
-      model: "gemini-2.5-flash",
+      model: "gemini-flash-latest",
       promptVersion: "assistant-v1",
       promptTokens: 21,
       completionTokens: 43,
@@ -130,7 +130,7 @@ describe("grounded generation adapter", () => {
       return response(body(candidate));
     };
     await answerWithGrounding(
-      { question: "q", passages, model: "gemini-2.5-flash" },
+      { question: "q", passages, model: "gemini-flash-latest" },
       options({ fetch: fetchMock as unknown as typeof globalThis.fetch, authMode: "bearer" }),
     );
     expect(authorization).toBe("Bearer test-key-value");
@@ -147,7 +147,7 @@ describe("grounded generation adapter", () => {
     };
 
     const result = await answerWithGrounding(
-      { question: "q", passages, model: "gemini-2.5-flash" },
+      { question: "q", passages, model: "gemini-flash-latest" },
       options({
         fetch: fetchMock as unknown as typeof globalThis.fetch,
         sleep: async (ms) => {
@@ -167,7 +167,7 @@ describe("grounded generation adapter", () => {
 
     await expect(
       answerWithGrounding(
-        { question: "q", passages, model: "gemini-2.5-flash" },
+        { question: "q", passages, model: "gemini-flash-latest" },
         options({ fetch: fetchMock as unknown as typeof globalThis.fetch }),
       ),
     ).rejects.toMatchObject({ code: "GENERATION_FAILED" });
@@ -179,7 +179,7 @@ describe("grounded generation adapter", () => {
 
     await expect(
       answerWithGrounding(
-        { question: "q", passages, model: "gemini-2.5-flash" },
+        { question: "q", passages, model: "gemini-flash-latest" },
         options({ fetch: fetchMock as unknown as typeof globalThis.fetch }),
       ),
     ).rejects.toMatchObject({ code: "GENERATION_FAILED" });
@@ -194,7 +194,7 @@ describe("grounded generation adapter", () => {
 
     await expect(
       answerWithGrounding(
-        { question: "q", passages, model: "gemini-2.5-flash" },
+        { question: "q", passages, model: "gemini-flash-latest" },
         options({ fetch: fetchMock as unknown as typeof globalThis.fetch }),
       ),
     ).rejects.toMatchObject({ code: "GENERATION_FAILED" });
@@ -207,7 +207,7 @@ describe("grounded generation adapter", () => {
 
     await expect(
       answerWithGrounding(
-        { question: "q", passages, model: "gemini-2.5-flash" },
+        { question: "q", passages, model: "gemini-flash-latest" },
         options({ fetch: fetchMock as unknown as typeof globalThis.fetch }),
       ),
     ).rejects.toMatchObject({ code: "GENERATION_FAILED" });
@@ -220,10 +220,12 @@ describe("assistant configuration", () => {
   });
 
   it("only allows allowlisted models and otherwise uses the default", () => {
+    vi.stubEnv("ASSISTANT_MODEL", "gemini-flash-latest");
+    expect(assistantModel()).toBe("gemini-flash-latest");
     vi.stubEnv("ASSISTANT_MODEL", "gemini-2.5-pro");
-    expect(assistantModel()).toBe("gemini-2.5-pro");
+    expect(assistantModel()).toBe("gemini-flash-latest");
     vi.stubEnv("ASSISTANT_MODEL", "not-a-model");
-    expect(assistantModel()).toBe("gemini-3.5-flash");
+    expect(assistantModel()).toBe("gemini-flash-latest");
   });
 
   it("reports configuration from the environment only", () => {

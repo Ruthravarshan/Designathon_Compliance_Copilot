@@ -19,7 +19,8 @@ describe("Gemini prompt", () => {
 
   it("uses a versioned prompt and a closed model allowlist", () => {
     expect(PROMPT_VERSION).toMatch(/^extract-v\d+$/);
-    expect(isAllowedModel("gemini-2.5-flash")).toBe(true);
+    expect(isAllowedModel("gemini-flash-latest")).toBe(true);
+    expect(isAllowedModel("gemini-2.5-flash")).toBe(false);
     expect(isAllowedModel("gpt-4o")).toBe(false);
     expect(isAllowedModel("../../evil")).toBe(false);
   });

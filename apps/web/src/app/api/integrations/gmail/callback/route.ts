@@ -1,7 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { verifyOAuthState } from "@/lib/oauth-state";
 import { recordAudit, requestMeta } from "@/server/audit";
@@ -28,10 +27,11 @@ function stateMatches(a: string | null | undefined, b: string | null | undefined
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const origin = url.origin;
   const store = await cookies();
 
   function back(query: string): NextResponse {
-    const response = NextResponse.redirect(new URL(`/app/settings/email${query}`, env.APP_URL));
+    const response = NextResponse.redirect(new URL(`/app/settings/email${query}`, origin));
     response.cookies.set(GMAIL_STATE_COOKIE, "", { path: GMAIL_OAUTH_PATH, maxAge: 0 });
     return response;
   }

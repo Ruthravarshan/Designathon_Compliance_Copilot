@@ -327,11 +327,11 @@ export function AssistantPanel({ grounded, model }: AssistantPanelProps) {
         <Card className="p-5">
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">Engine</p>
           <p className="mt-3 text-sm font-medium">
-            {grounded ? "Grounded generation" : "Extractive answers"}
+            {grounded ? "Grounded, with retrieval fallback" : "Extractive answers"}
           </p>
           <p className="mt-1.5 text-xs leading-relaxed text-muted">
             {grounded
-              ? `Answers are drafted by ${model ?? "Gemini"} over retrieved passages. A quote that is not a verbatim substring of its source rejects the answer.`
+              ? `Answers are drafted by ${model ?? "Gemini"} over retrieved passages when the model is reachable; if it is not, the panel quotes the best-matching clause instead and labels the answer Retrieval. A quote that is not a verbatim substring of its source rejects a drafted answer.`
               : "No model is configured in this environment. Answers are extractive quotes from the register; nothing is generated."}
           </p>
         </Card>
@@ -402,11 +402,11 @@ function AnswerCard({ answer }: { answer: Answer }) {
             aria-hidden="true"
             className="text-brand dark:text-support"
           />
-          {answer.matched ? "Grounded answer" : "Refused"}
+          {!answer.matched ? "Refused" : groundedAnswer ? "Grounded answer" : "Retrieval answer"}
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={groundedAnswer ? "brand" : "outline"}>
-            {groundedAnswer ? "Grounded answer" : "Retrieval"}
+          <Badge tone={groundedAnswer && answer.matched ? "brand" : "outline"}>
+            {!answer.matched ? "No matching passage" : groundedAnswer ? "Grounded" : "Extractive"}
           </Badge>
           {answer.matched ? (
             <>

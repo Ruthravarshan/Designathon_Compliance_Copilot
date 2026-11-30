@@ -3,7 +3,7 @@
 Use this checklist to verify the repo will pass automated (AI) evaluation, static analysis,
 security review, and human inspection. Every box must be checkable with evidence (test name,
 file reference, command output, or screenshot). If a box cannot be checked, record the reason
-and risk in `docs/discovery/09-release-report.md`.
+and risk next to the item.
 
 ## 1. Build, format, and type safety
 

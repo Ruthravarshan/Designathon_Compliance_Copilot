@@ -108,8 +108,6 @@ curl -i https://<project>.vercel.app/api/health
 2. Vercel Hobby cron runs daily only; the demo must drain the outbox manually or use Pro.
 3. Demo auth is persona-based and must never be presented as production authentication.
 
-Next: `08-hardening-report.md`
-
 ## 2026-11-27 — Gmail OAuth sender (backend lane)
 
 - Added `GmailAccount` (workspace-unique) with encrypted access/refresh tokens, status, scope,

@@ -206,8 +206,7 @@ Then in a browser at 390px and 1440px:
 - [ ] A second approval attempt returns 409 (idempotency guard).
 - [ ] No secret appears in page source, network payloads, or logs.
 
-Record the URL, smoke timestamp, and results in `docs/discovery/09-release-report.md` and
-`docs/WEBSITE-DELIVERY-STATUS.md`.
+Record the URL, smoke timestamp, and results alongside the release evidence.
 
 ## Rollback
 

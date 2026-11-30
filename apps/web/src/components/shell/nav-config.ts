@@ -11,13 +11,9 @@ export interface NavGroupSpec {
   items: readonly NavLinkSpec[];
 }
 
-function hasAny(permissions: ReadonlySet<string>, candidates: readonly string[]): boolean {
-  return candidates.some((permission) => permissions.has(permission));
-}
-
 /**
  * Derive sidebar and mobile drawer groups strictly from resolved RBAC capabilities.
- * Never inspect role strings here; employee/guest/custom overrides flow automatically.
+ * Never inspect role strings here; keep every href pointing at a route that exists.
  */
 export function buildNavGroups(permissions: ReadonlySet<string>): NavGroupSpec[] {
   const groups: NavGroupSpec[] = [
@@ -28,68 +24,38 @@ export function buildNavGroups(permissions: ReadonlySet<string>): NavGroupSpec[]
     },
   ];
 
-  const policyItems: NavLinkSpec[] = [];
-  if (permissions.has("circular:read")) {
-    policyItems.push({ id: "circulars", href: "/app/circulars", label: "Circulars" });
+  const workbench: NavLinkSpec[] = [];
+  if (permissions.has("document:read")) {
+    workbench.push({ id: "circulars", href: "/app/circulars", label: "Circulars" });
+  }
+  if (permissions.has("watch:read")) {
+    workbench.push({ id: "watch", href: "/app/watch", label: "Regulatory watch" });
+  }
+  if (permissions.has("finding:read")) {
+    workbench.push({ id: "findings", href: "/app/findings", label: "Findings" });
   }
   if (permissions.has("policy:read")) {
-    policyItems.push({ id: "policies", href: "/app/policies", label: "Policy changes" });
+    workbench.push({ id: "policies", href: "/app/policies", label: "Policies" });
   }
-  if (policyItems.length > 0) {
-    groups.push({ id: "policies", label: "Policies", items: policyItems });
+  if (permissions.has("assistant:ask")) {
+    workbench.push({ id: "assistant", href: "/app/assistant", label: "Policy Q&A" });
   }
-
-  if (permissions.has("assignment:read")) {
-    groups.push({
-      id: "my-work",
-      label: "My work",
-      items: [{ id: "assignments", href: "/app/assignments", label: "Assignments" }],
-    });
+  if (permissions.has("document:read")) {
+    workbench.push({ id: "data", href: "/app/data", label: "Data discovery" });
+  }
+  if (workbench.length > 0) {
+    groups.push({ id: "workbench", label: "Workbench", items: workbench });
   }
 
-  if (hasAny(permissions, ["compliance:view_all", "compliance:view_team", "compliance:view_own"])) {
-    groups.push({
-      id: "compliance",
-      label: "Compliance",
-      items: [{ id: "compliance", href: "/app/compliance", label: "Compliance register" }],
-    });
-  }
-
-  const adminItems: NavLinkSpec[] = [];
-  if (permissions.has("member:manage")) {
-    adminItems.push({ id: "admin-team", href: "/app/admin/team", label: "Team" });
-    adminItems.push({
-      id: "admin-departments",
-      href: "/app/admin/departments",
-      label: "Departments",
-    });
-  }
-  if (permissions.has("role:manage")) {
-    adminItems.push({ id: "admin-roles", href: "/app/admin/roles", label: "Roles" });
-  }
-  if (permissions.has("source:manage")) {
-    adminItems.push({ id: "admin-ingestion", href: "/app/admin/ingestion", label: "Ingestion" });
-  }
-  if (hasAny(permissions, ["storage:manage", "settings:manage"])) {
-    adminItems.push({
-      id: "admin-connections",
-      href: "/app/admin/connections",
-      label: "Connections",
-    });
-  }
-  if (permissions.has("settings:manage")) {
-    adminItems.push({ id: "admin-settings", href: "/app/admin/settings", label: "Settings" });
-  }
-  if (adminItems.length > 0) {
-    groups.push({ id: "admin", label: "Admin", items: adminItems });
-  }
-
+  const governance: NavLinkSpec[] = [];
   if (permissions.has("audit:read")) {
-    groups.push({
-      id: "audit",
-      label: "Audit",
-      items: [{ id: "audit", href: "/app/audit", label: "Audit trail" }],
-    });
+    governance.push({ id: "audit", href: "/app/audit", label: "Audit trail" });
+  }
+  if (permissions.has("email:send")) {
+    governance.push({ id: "email", href: "/app/settings/email", label: "Email settings" });
+  }
+  if (governance.length > 0) {
+    groups.push({ id: "governance", label: "Governance", items: governance });
   }
 
   return groups;

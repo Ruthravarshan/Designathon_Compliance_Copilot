@@ -167,9 +167,9 @@ export function IngestForm() {
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-3">
         <p className="max-w-[70ch] text-xs leading-relaxed text-muted">
-          Upload the official PDF: its text is extracted server-side, the file is mirrored to your
-          primary storage connection, and clauses are embedded for retrieval. Or paste the text on
-          the right.
+          Upload the official PDF: its text is extracted server-side, its clauses are indexed for
+          retrieval, and the original is archived when a storage connection is configured. Or paste
+          the text on the right.
         </p>
         <button
           type="button"
@@ -212,7 +212,7 @@ export function IngestForm() {
                 value={reference}
                 onChange={(event) => setReference(event.target.value)}
                 placeholder="SEBI/HO/ITD-1/ITD_CSC_EXT/P/CIR/2024/113"
-                pattern="[A-Za-z0-9/._\-]+"
+                pattern="[A-Za-z0-9/._-]+"
                 maxLength={60}
               />
             </Field>
@@ -375,7 +375,7 @@ export function IngestForm() {
 
           <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="max-w-[38ch] text-xs leading-relaxed text-muted">
-              Ingestion writes an audit row and embeds clauses for the assistant. Findings start as
+              Ingestion writes an audit row and indexes clauses for the assistant. Findings start as
               pending review; no policy is modified.
             </p>
             <div className="flex flex-wrap items-center gap-2">

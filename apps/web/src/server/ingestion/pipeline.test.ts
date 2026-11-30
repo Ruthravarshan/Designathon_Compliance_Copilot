@@ -82,7 +82,7 @@ describe("ingestion pipeline (golden path)", () => {
   });
 
   it("records a verified Gemini call and labels the extraction VERIFIED when quotes check out", async () => {
-    await setup({ llmEnabled: true, llmModel: "gemini-2.5-flash" });
+    await setup({ llmEnabled: true, llmModel: "gemini-flash-latest" });
     const generate = async () => ({
       candidate: {
         title: "Circular",
@@ -103,7 +103,7 @@ describe("ingestion pipeline (golden path)", () => {
         policyAreas: [],
         riskSuggestion: null,
       },
-      model: "gemini-2.5-flash",
+      model: "gemini-flash-latest",
       promptVersion: "extract-v1",
       latencyMs: 5,
       promptTokens: 10,
@@ -116,7 +116,7 @@ describe("ingestion pipeline (golden path)", () => {
     expect(memory.state.llmCalls).toHaveLength(1);
     expect(memory.state.llmCalls[0]).toMatchObject({
       status: "VERIFIED",
-      model: "gemini-2.5-flash",
+      model: "gemini-flash-latest",
     });
     const persisted = memory.state.persistCalls[0];
     expect(persisted?.ai.status).toBe("VERIFIED");
@@ -125,7 +125,7 @@ describe("ingestion pipeline (golden path)", () => {
   });
 
   it("marks a low-text-layer PDF review-only even when Gemini quotes verify", async () => {
-    await setup({ llmEnabled: true, llmModel: "gemini-2.5-flash" });
+    await setup({ llmEnabled: true, llmModel: "gemini-flash-latest" });
     const generate = async () => ({
       candidate: {
         title: "Circular",
@@ -146,7 +146,7 @@ describe("ingestion pipeline (golden path)", () => {
         policyAreas: [],
         riskSuggestion: null,
       },
-      model: "gemini-2.5-flash",
+      model: "gemini-flash-latest",
       promptVersion: "extract-v1",
       latencyMs: 5,
       promptTokens: 10,
@@ -165,7 +165,7 @@ describe("ingestion pipeline (golden path)", () => {
   });
 
   it("falls back to deterministic extraction when Gemini fails, recording the failed call", async () => {
-    await setup({ llmEnabled: true, llmModel: "gemini-2.5-flash" });
+    await setup({ llmEnabled: true, llmModel: "gemini-flash-latest" });
     const generate = async () => {
       throw new IngestionError("EXTRACTION_FAILED", "provider unavailable");
     };

@@ -23,8 +23,6 @@ Submit with buffer. Portals fail, uploads stall, and links break.
 - [ ] `npm run test:coverage`: 100% pass and >= 95% on statements, branches, functions, lines.
 - [ ] Commit history is meaningful; the submission commit matches the tested commit.
 - [ ] `docs/EVALUATION-CHECKLIST.md` has no unexplained unchecked item.
-- [ ] `docs/WEBSITE-DELIVERY-STATUS.md` has a profile and evidence for every applicable item, or an
-      explicit `Blocked` record with owner and date.
 
 ## T-30: scored deliverables
 

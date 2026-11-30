@@ -55,7 +55,7 @@ test("citations expose web page, page-anchored PDF, and both copy formats", asyn
   const copied = await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
   const markdown = copied.find((entry) => entry.includes("**Sources**")) ?? "";
   expect(markdown).toContain("](");
-  expect(markdown).toContain("http://localhost:3000");
+  expect(markdown).toContain(new URL(page.url()).origin);
   const rich = copied.find((entry) => entry.startsWith("RICH_HTML:")) ?? "";
   expect(rich).toContain("<a href=");
 });

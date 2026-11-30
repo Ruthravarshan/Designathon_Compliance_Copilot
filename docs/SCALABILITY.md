@@ -3,8 +3,8 @@
 Scale is designed, not hoped for. In a ten-hour build, scalability means the app stays correct and
 fast under the load a judge can generate, and the architecture has an obvious next step.
 
-Never claim a number you did not measure. Put measured results in
-`docs/discovery/09-release-report.md` with the command and environment.
+Never claim a number you did not measure. Put measured results in the build log with the command and
+environment.
 
 ## Targets
 

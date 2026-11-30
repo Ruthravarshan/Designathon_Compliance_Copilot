@@ -5,53 +5,36 @@ the Hexaware brand system: a public circular or uploaded PDF becomes a stored, c
 that the right people see, acknowledge, or reject with a mandatory note — and every decision is
 audited.
 
-> **Build status (2026-11-28):** the v2 workspace in this checkout is the shipped build — real
+> **Build status (2026-11-28):** the workspace in this checkout is the shipped build — real
 > identity and DB-driven RBAC, live ingestion, verify-first extraction, email at every step, and dark
-> mode. Evidence lives in [07-build-log.md](docs/discovery/07-build-log.md) and
-> [09-release-report.md](docs/discovery/09-release-report.md). No mock or unobserved result is claimed.
+> mode. Evidence lives in [07-build-log.md](docs/discovery/07-build-log.md). No mock or unobserved
+> result is claimed.
 
-## What PolicyPulse will do
+## What PolicyPulse does
 
-- **Ingest actual public sources:** the owner supplies real listing/direct-PDF URLs through
-  `INGESTION_SOURCE_URLS` (env; never hardcoded or invented). A one-time seed imports them into the
-  DB-backed source registry. Paste a link or upload a PDF; the worker fetches with SSRF and allowlist
-  guards, stores the original in SharePoint (primary) or Supabase Storage (fallback), and keeps the
-  real source URL.
-- **Extract with proof:** Gemini proposes structured facts; every quote must be an exact substring of
-  the cited PDF page. Unverified output is flagged for review, never published; the deterministic
-  engine remains the verifier and fallback.
+- **Ingest real sources:** owners add tracked regulator sources and ingest by URL, or paste/upload a
+  PDF through the workbench. Fetches pass SSRF and allowlist guards and keep the real source URL.
+- **Extract deterministically, with optional groundings:** clauses, obligations, mappings, gaps, and
+  redlines are computed by the deterministic engine. Gemini can draft answers over retrieved
+  passages; every quote must be a verbatim substring of its source or the answer is rejected, and
+  extractive retrieval remains the fallback.
 - **Cite two ways:** every item shows **View PDF** (authorized proxy of the stored file) and **View
   source** (the original website); the reader chooses. A missing link is disabled with a reason.
-- **Control access:** owner-defined role matrix, per-person grant/deny overrides, department scope, and
-  gated guests. Defaults: owner all; admin all operational; compliance manager all compliance; manager
-  team; **employee no compliance**; auditor read-only; guest sample only. Owner can change visibility
-  for a role or one person from the DB-backed admin UI.
-- **Assign and acknowledge:** assignments with due dates, acknowledgements, rejections that require a
-  note, and email at every handoff through the outbox.
-- **Owner-configurable:** branding, SSO providers, demo/guest access, SharePoint/Supabase/Drive
-  connection, sources, model, schedules, and email from the database — no hardcoded product values.
-- **Fast, clean, dark:** long work is queued; server-first UI; light and dark themes; 320–1440px;
-  real loading/empty/error/unauthorized states; no proof page and no fake screenshots.
+- **Control access:** four DB-backed roles (owner, admin, member, viewer) with server-side
+  authorization on every route and strict workspace isolation.
+- **Review on record:** approvals, rejects with a note, and every decision land in the audit trail and
+  the durable email outbox.
+- **Fast, clean, dark:** server-first UI; light and dark themes; 320–1440px; real
+  loading/empty/error/unauthorized states.
 
-## Current state vs v2
+## Shipped vs designed
 
-| Area | Today (v1) | v2 target |
-| --- | --- | --- |
-| Identity | HMAC demo personas | Supabase Auth (Google/Microsoft), gated demo, gated guests |
-| Ingest | paste-only text path | URL/listing fetch or PDF upload, stored file + source |
-| Extraction | deterministic only | Gemini structured extraction, verified quotes, deterministic fallback |
-| Permissions | static role matrix | DB role matrix + per-person overrides + department scope |
-| Storage | none | SharePoint Graph primary, Supabase Storage fallback |
-| Email | review/remediation events | every step: circular, assignment, ack, reject, overdue, policy change, member/guest |
-| UI | workbench light | all real pages, clean login, admin, dark, responsive |
-| Deploy | local Docker | Supabase Postgres/Auth + Vercel + worker cron |
-
-The v1 workbench (circulars, findings, review, audit, outbox, deterministic engine) is the base and
-remains test-covered. Its seeded corpus is representative demo material and is **not** presented as
-v2 fetched evidence; v2 documents come from actual owner-supplied sources or uploads. Test fixtures
-never appear in the demo workspace. The v2 design is in
-[05-solution-design.md](docs/discovery/05-solution-design.md) and
-[06-visual-direction.md](docs/discovery/06-visual-direction.md).
+The shipped workbench in this checkout covers identity via signed demo personas, live URL/PDF
+ingestion, deterministic verification, email via SMTP/Resend/Gmail, watch runs, data discovery, and
+audit. The broader v2 design — Supabase Auth SSO, seven-role matrix with per-person overrides,
+departments, assignments, notification centre, admin console, workspace settings, and
+SharePoint/Drive/Supabase storage connections — remains design intent in
+[05-solution-design.md](docs/discovery/05-solution-design.md); do not present it as implemented.
 
 ## How it was built
 
@@ -61,7 +44,7 @@ extraction). Contracts and ADRs landed first so the streams merged without rewri
 code; one integration owner ran the release gate. Slices and acceptance criteria:
 [05-solution-design.md](docs/discovery/05-solution-design.md).
 
-## Quickstart (v1 app in this checkout)
+## Quickstart (full local stack)
 
 Requirements: Node 22.12+, npm 10+, Docker Desktop.
 
@@ -80,15 +63,15 @@ Mailpit at `http://localhost:8025`. Copy `.env.example` to `apps/web/.env` first
 
 - **Database:** Supabase Postgres via Prisma. `DATABASE_URL` uses the transaction pooler (`:6543`);
   `DIRECT_URL` uses the session/direct connection (`:5432`) for migrations and seed.
-- **Identity:** Supabase Auth for Google/Microsoft and anonymous guest sessions; the demo HMAC session
-  is a flag-gated fallback only.
-- **Storage:** SharePoint via Microsoft Graph is primary; Supabase Storage is the real fallback.
-  Secrets are env-only; site/drive/folder/bucket is a DB `StorageConnection`.
-- **Worker:** Postgres job/outbox tables, secret `GET/POST /api/cron/worker`, `after()` nudge, and
-  Supabase `pg_cron`/`pg_net` (or Vercel Pro) for schedule. Vercel Hobby’s daily cron is not enough for
-  a live demo; the manual drain is documented.
-- **AI:** Gemini key is server-only (dev in gitignored `apps/web/.env`, prod as a Vercel secret). Model
-  and enablement are DB settings. No prompt or document text is logged.
+- **Identity:** signed demo personas (seeded users, HMAC session). Supabase Auth SSO for
+  Google/Microsoft and guests is designed in ADR 0003 but not wired in this build.
+- **Storage:** Supabase Storage with an env-only service key and a per-workspace
+  `StorageConnection`. SharePoint via Microsoft Graph is designed (ADR 0005), not shipped.
+- **Worker:** Postgres outbox + Vercel cron hit `/api/cron/email`, `/api/cron/watch`, and
+  `/api/cron/storage`; ingestion itself runs with the request. Local runs drain with
+  `npm run email:process`.
+- **AI:** Gemini key is server-only (dev in gitignored `apps/web/.env`, prod as a Vercel secret).
+  Model and enablement come from env; no prompt or document text is logged.
 - **Deployment:** Vercel root `apps/web`; see [DEPLOYMENT.md](docs/DEPLOYMENT.md) and ADRs
   [0002](docs/decisions/0002-supabase-vercel.md), [0003](docs/decisions/0003-supabase-auth-sso.md),
   [0004](docs/decisions/0004-gemini-verified-extraction.md),
@@ -100,39 +83,36 @@ Resend/verified sender, official Hexaware logo, guest policy, and the **actual s
 only through `INGESTION_SOURCE_URLS`. No regulator URL or selector is hardcoded. Missing inputs show
 an honest “Not configured” state; they are never mocked.
 
-## Architecture (target)
+## Architecture (shipped)
 
 ```text
 Browser
-  / (session router) → /signin (SSO + demo + guest) → /app (server components + client islands)
-    → /api/v1/* (same-origin, Zod, requirePermission, scope) → Prisma → Supabase Postgres
-    → /api/v1/files/:id → storage adapter (Graph primary | Supabase Storage fallback) → PDF stream
-
-Ingest
-  URL/listing or PDF upload → 202 + IngestionJob
-    → safe fetch (allowlist, SSRF, robots, size/timeout) → checksum/dedupe
-    → storage upload → per-page text → Gemini structured JSON → exact-quote verification
-    → deterministic mapping/gap/redline → persist + audit + outbox email + notification
-    → /api/cron/worker drains ingestion, email, reminders
+  / (session router) → /signin (demo personas) → /app
+    → /api/* (same-origin, Zod, actorCan, workspace scope) → Prisma → Postgres
+    → /api/documents/:id/pdf → storage adapter (Supabase Storage) → PDF stream
 ```
 
-The v1 deterministic engine stays as the citation verifier and fallback; it is never presented as a
-live model. Every citation shown to a user exists in the stored PDF.
+Ingestion runs synchronously with the request (the Vercel cron routes drain the email outbox, watch
+runs, and storage cleanup). URL/PDF input passes SSRF and allowlist guards, a checksum dedupe, storage
+upload, extraction, exact-quote verification, and deterministic mapping/gap/redline before anything is
+written. Gemini answers are verified the same way; if the provider is unreachable or over quota the
+retrieval path answers with quoted clauses instead, and is labelled as such. Every citation shown to a
+user exists in the stored source.
 
-## Access defaults (owner-editable in DB)
+## Roles (shipped)
 
-| Role | Compliance visibility | Circular/policy read | Ingest/review | Audit | Admin |
+Four DB-backed roles enforced in `apps/web/src/server/auth/rbac.ts`:
+
+| Role | Read | Ingest / review | Manage members | Audit | Email |
 | --- | --- | --- | --- | --- | --- |
-| OWNER | All | All | Yes | All | All |
-| ADMIN | All | All | Yes | All | Members, departments, guest revoke |
-| COMPLIANCE_MANAGER | All | All | Yes | All | — |
-| MANAGER | Team | Team/own | Recommend only | Team | — |
-| EMPLOYEE | **None by default** | Assigned | — | — | — |
-| AUDITOR | All read-only | All | — | All | — |
-| GUEST | None | Sample only | — | — | — |
+| OWNER | All | Yes | Yes (any role) | Yes | Yes |
+| ADMIN | All | Yes | Yes (member/viewer) | Yes | Yes |
+| MEMBER | Circulars, findings, policies, watch, assistant | Review only | — | — | — |
+| VIEWER | Circulars, findings, policies, watch | — | — | — | — |
 
-Per-person overrides can grant or deny capabilities; user deny wins; owner-only capabilities cannot be
-granted to a non-owner. Every change is audited.
+The seven-role matrix (compliance manager, manager, employee, auditor, guest, departments, per-person
+overrides, notification centre, admin console) is v2 design intent, not shipped — see
+[05-solution-design.md](docs/discovery/05-solution-design.md).
 
 ## Engineering guarantees
 
@@ -173,10 +153,14 @@ granted to a non-owner. Every change is audited.
 
 ## Scope
 
-**In (v2):** real URL/PDF ingestion, SharePoint/Supabase storage, verified Gemini extraction,
-deterministic fallback, role+person+department permissions, owner admin, SSO/demo/guests, policy
-changes, assignments + mandatory rejection notes, email at each step, PDF + source citations, dark/
-responsive UI, worker, deployment.
+**Shipped:** URL/PDF ingestion, Supabase Storage with a per-workspace connection, verified Gemini
+extraction with retrieval fallback, four roles with server-side enforcement, policy changes,
+assignments + mandatory rejection notes, email at each step (SMTP/Resend/Gmail), PDF + source
+citations, dark/responsive UI, and Vercel cron for outbox, watch, and storage maintenance.
+
+**Designed, not shipped (v2):** SSO sign-in, SharePoint/Drive storage, the seven-role matrix with
+departments and per-person overrides, notification centre, and admin console — see
+[05-solution-design.md](docs/discovery/05-solution-design.md).
 
 **Out:** OCR of scanned PDFs (unsupported pages go to review), autonomous policy publishing, legal
 advice, payments, file formats other than PDF, a second always-on job service, and any fabricated
@@ -192,8 +176,7 @@ integration or demo data outside the labelled demo workspace.
 - Enterprise infrastructure & SRE (reference IaC for Azure Bicep, Terraform Azure/AWS/GCP, K8s):
   [INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md), [infra/](infra/README.md),
   [RUNBOOK-INCIDENT.md](docs/RUNBOOK-INCIDENT.md), [DISASTER-RECOVERY.md](docs/DISASTER-RECOVERY.md).
-- Delivery evidence: [WEBSITE-DELIVERY-STATUS.md](docs/WEBSITE-DELIVERY-STATUS.md),
-  [09-release-report.md](docs/discovery/09-release-report.md).
+- Build evidence: [07-build-log.md](docs/discovery/07-build-log.md).
 - Demo runbook: [10-demo-script.md](docs/discovery/10-demo-script.md).
 
 ## License

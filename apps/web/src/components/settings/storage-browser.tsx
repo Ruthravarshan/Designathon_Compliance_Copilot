@@ -404,7 +404,7 @@ export function StorageBrowser({
                 value={form.reference}
                 disabled={importing}
                 onChange={(event) => setForm({ ...form, reference: event.target.value })}
-                pattern="[A-Za-z0-9/._\-]+"
+                pattern="[A-Za-z0-9/._-]+"
                 maxLength={60}
               />
             </Field>

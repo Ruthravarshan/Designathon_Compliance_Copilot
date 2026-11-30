@@ -1,12 +1,10 @@
 # Website & Web App Delivery Checklist
 
-> Repo copy of `D:\Ruth Proj\studio\checklists\website-delivery.md` (studio canonical source).
-> This is the record for this repository. Verified state and evidence live in
-> `docs/WEBSITE-DELIVERY-STATUS.md`. Never tick an item from intent.
+> This is the delivery record for this repository. Never tick an item from intent.
 
 Practical baseline for shipping a professional website or web application. Use it
-with `release-readiness.md`, which remains the mandatory release gate for any app
-reaching real users or a store/public launch.
+with the release gate in `docs/QUALITY-BAR.md`, which is the mandatory gate for any
+app reaching real users or a store/public launch.
 
 ## How to use
 

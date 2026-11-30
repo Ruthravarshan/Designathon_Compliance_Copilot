@@ -42,7 +42,7 @@ export default async function AssistantPage() {
           </p>
         </div>
         <Badge tone={grounded ? "brand" : "outline"} dot>
-          {grounded ? "Grounded generation" : "Extractive answers"}
+          {grounded ? "Grounded + fallback" : "Extractive answers"}
         </Badge>
       </header>
 

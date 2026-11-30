@@ -4,7 +4,7 @@ This directory is the audit trail of the ten-hour build. Every phase writes one 
 phase reads it before starting.
 
 The repo is a scaffold. Do not pre-fill these artifacts with an invented product idea. Phase 00 stays
-blank until the raw brief arrives. Artifacts 01–10 ship as empty templates: fill them in place during
+blank until the raw brief arrives. Artifacts 01–07 and 10 ship as empty templates: fill them in place during
 their phase, keep the headings, and delete the instructional quotes once the phase is done.
 
 Product naming is decided only after the brief is reviewed. See
@@ -22,15 +22,13 @@ Product naming is decided only after the brief is reviewed. See
 | 05  | `05-solution-design.md`                       | Solution design  | Architecture, data, API, RBAC, email, risks  |
 | 06  | `06-visual-direction.md`                      | Visual direction | Design read, tokens, motion, references      |
 | 07  | `07-build-log.md`                             | Build            | Golden path works end to end                 |
-| 08  | `08-hardening-report.md`                      | Harden           | No high/critical findings                    |
-| 09  | `09-release-report.md`                        | Final test       | Release gate green or waived                 |
 | 10  | `10-demo-script.md`                           | Demo + pitch     | Rehearsed twice, fallback ready              |
 
 Supporting assets live in `docs/discovery/assets/` (reference images, screenshots, diagrams).
 
-Each phase also confirms the applicable items in `docs/WEBSITE-DELIVERY-STATUS.md` with evidence.
-The four scored deliverables and the 95% test line are tracked in `docs/EVALUATION-CHECKLIST.md`.
-Neither is complete until evidence is linked; a filled template is not progress.
+Each phase links the evidence it produces. The four scored deliverables and the 95% test line are
+tracked in `docs/EVALUATION-CHECKLIST.md`. Neither is complete until evidence is linked; a filled
+template is not progress.
 
 ## Rules
 
@@ -38,10 +36,9 @@ Neither is complete until evidence is linked; a filled template is not progress.
   below it.
 - Every claim in research has a source or is labeled an assumption.
 - Every edge case has a decision: handle now, handle later, or explicitly out of scope.
-- Every requirement in 04 maps to a component in 05 and a test in 09.
-- RBAC and email are designed in 05, implemented in 07, hardened in 08, and proven in 09.
+- Every requirement in 04 maps to a component in 05 and a test in the suite.
+- RBAC and email are designed in 05, implemented in 07, and proven by the test suite.
 - The build log is updated at least hourly.
-- The release report contains evidence, not adjectives.
 
 ## Status
 
@@ -57,8 +54,6 @@ Update this table as you go.
 | 05    | ⬜     |          |       |
 | 06    | ⬜     |          |       |
 | 07    | ⬜     |          |       |
-| 08    | ⬜     |          |       |
-| 09    | ⬜     |          |       |
 | 10    | ⬜     |          |       |
 
 Legend: ⬜ pending, 🟡 in progress, ✅ done, 🚫 blocked.

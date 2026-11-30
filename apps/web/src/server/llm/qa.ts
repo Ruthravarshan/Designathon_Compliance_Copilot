@@ -14,9 +14,10 @@ const DEFAULT_MAX_OUTPUT_TOKENS = 1_024;
 const MAX_PASSAGE_CHARS = 1_200;
 const MAX_RETRY_AFTER_MS = 10_000;
 
-// Measured on a real 6-passage payload: 3.5-flash answers in 2-4s; 3.8-flash
-// regularly exceeds the 12s timeout.
-export const DEFAULT_ASSISTANT_MODEL = "gemini-3.5-flash";
+// Measured on a real 6-passage payload: flash-latest answers in 1-3s. The 2.x
+// family is retired (404) and 3.5-flash is quota-limited on this project, so the
+// rolling alias is the safest default.
+export const DEFAULT_ASSISTANT_MODEL = "gemini-flash-latest";
 export const ASSISTANT_PROMPT_VERSION = "assistant-v1";
 
 export class AssistantGenerationError extends Error {

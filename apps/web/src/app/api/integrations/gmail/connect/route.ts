@@ -18,11 +18,12 @@ import { assertSameOrigin, authLimiter, enforceLimit } from "@/server/rate-limit
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function settingsRedirect(query: string): NextResponse {
-  return NextResponse.redirect(new URL(`/app/settings/email${query}`, env.APP_URL));
+function settingsRedirect(origin: string, query: string): NextResponse {
+  return NextResponse.redirect(new URL(`/app/settings/email${query}`, origin));
 }
 
 export async function GET(request: Request) {
+  const requestOrigin = new URL(request.url).origin;
   try {
     assertSameOrigin(request);
     const actor = await requireActor("email:send");
@@ -35,14 +36,10 @@ export async function GET(request: Request) {
     }
 
     if (!isGmailConfigured()) {
-      throw new AppError(
-        ERROR_CODES.INTERNAL,
-        "Gmail sending is not configured on this deployment.",
-        { status: 503 },
-      );
+      return settingsRedirect(requestOrigin, "?error=not_configured");
     }
 
-    const origin = env.APP_URL;
+    const origin = requestOrigin;
     const state = signOAuthState(
       {
         nonce: randomUUID(),
@@ -66,6 +63,6 @@ export async function GET(request: Request) {
     return response;
   } catch (error) {
     const code = error instanceof AppError ? error.code.toLowerCase() : "internal";
-    return settingsRedirect(`?error=${code}`);
+    return settingsRedirect(requestOrigin, `?error=${code}`);
   }
 }

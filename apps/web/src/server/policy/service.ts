@@ -186,22 +186,22 @@ async function notifyPolicyCheck(input: {
 
   const users = await db.user.findMany({
     where: { email: { in: [...recipients] } },
-    select: { id: true, email: true },
+    select: { id: true, email: true, name: true },
   });
-  const userIdByEmail = new Map(users.map((user) => [user.email.toLowerCase(), user.id]));
+  const userByEmail = new Map(users.map((user) => [user.email.toLowerCase(), user]));
   let sent = 0;
 
   for (const email of recipients) {
     try {
-      const userId = userIdByEmail.get(email);
+      const user = userByEmail.get(email);
       const result = await enqueueEmail({
         event: "policy.check.alert",
         to: email,
-        ...(userId ? { userId } : {}),
+        ...(user ? { userId: user.id } : {}),
         workspaceId: input.actor.workspaceId,
         idempotencyKey: `policy-check-${input.checkId}-${email}`,
         payload: {
-          name: input.policyTitle,
+          name: user?.name?.trim() || "team",
           workspaceName: input.actor.workspaceName,
           policyTitle: input.policyTitle,
           policyCode: input.policyCode,

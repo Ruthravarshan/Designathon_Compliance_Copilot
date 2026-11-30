@@ -133,8 +133,6 @@ demo-ready, whatever the feature count says.
       and key user flows.
 - [ ] Solution architecture abstract is formatted text, <= 1000 words, covering the problem,
       technological innovations, and system design.
-- [ ] `docs/WEBSITE-DELIVERY-STATUS.md` has a selected profile, every applicable item `Done` or
-      `N/A - reason` with evidence, and an owner sign-off, or an explicit `Blocked` record.
 - [ ] `docs/EVALUATION-CHECKLIST.md` has no unexplained unchecked item at submission.
 
 ## Release gate
@@ -159,8 +157,7 @@ npm run release:check
 | Demo rehearsal    | Twice, timed                                     |
 | Fallback          | Recorded and playable                            |
 
-If a gate fails, fix only blockers. Record any waiver in `09-release-report.md` with the reason, the
-risk, and the owner.
+If a gate fails, fix only blockers. Record any waiver with the reason, the risk, and the owner.
 
 ## Evidence table
 
@@ -183,7 +180,6 @@ Keep receipts in the release report. Claims without evidence do not count.
 | Slide deck             | Share link + slide count + PDF export           |
 | Demo video             | URL + duration + flow list                       |
 | Architecture abstract  | Word count + link or file path                   |
-| Delivery gate          | `docs/WEBSITE-DELIVERY-STATUS.md` evidence rows  |
 
 ## Self-score rubric
 

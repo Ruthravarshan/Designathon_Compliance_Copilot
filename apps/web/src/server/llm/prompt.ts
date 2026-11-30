@@ -2,14 +2,15 @@ import type { PdfPage } from "@/server/ingestion/types";
 
 export const PROMPT_VERSION = "extract-v1";
 
-/** Real Gemini models only; settings may choose from this list, nothing else. */
+/**
+ * Models that still exist on the Gemini API. The 2.x family is retired (404)
+ * and must not be selectable, even by environment override.
+ */
 export const ALLOWED_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.5-flash",
   "gemini-flash-latest",
   "gemini-flash-lite-latest",
-  "gemini-2.5-flash",
-  "gemini-2.5-pro",
 ] as const;
 
 export type AllowedModel = (typeof ALLOWED_MODELS)[number];

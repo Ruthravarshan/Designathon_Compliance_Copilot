@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, CheckCircle, LockKey } from "@phosphor-icons/react/dist/ssr";
 import { BrandLockup } from "@/components/brand/brand-lockup";
 import { EnterpriseSignIn } from "@/components/auth/enterprise-signin";
+import { AmbientBackdrop } from "@/components/landing/ambient-backdrop";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { parseThemeCookie, THEME_COOKIE_NAME } from "@/components/theme/theme";
 import { env } from "@/lib/env";
@@ -42,7 +43,7 @@ export default async function SignInPage({
 
   return (
     <div className="relative min-h-dvh overflow-x-clip bg-canvas text-fg lg:grid lg:grid-cols-[42%_58%]">
-      <div aria-hidden="true" className="pp-backdrop-grid" />
+      <AmbientBackdrop />
 
       {/* Minimal Enterprise Brand Pane */}
       <section className="flex flex-col justify-between border-b border-line bg-surface px-6 py-6 sm:px-10 lg:border-b-0 lg:border-r lg:py-10">
