@@ -226,7 +226,7 @@ export default async function FindingDetailPage({ params }: { params: Promise<{ 
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/60 px-5 py-3">
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
-                Drafted redline · not published
+                {pending ? "Drafted redline · not published" : "Redline decision recorded"}
               </span>
               <div className="flex items-center gap-3 font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
                 <span className="inline-flex items-center gap-1">
@@ -281,8 +281,9 @@ export default async function FindingDetailPage({ params }: { params: Promise<{ 
                 </div>
               ) : null}
               <p className="mt-4 border-t border-line pt-3 text-xs leading-relaxed text-muted">
-                Approval records the decision and queues a remediation email. It does not modify{" "}
-                {finding.policy ? finding.policy.code : "a policy"} or publish a register update.
+                {finding.policy
+                  ? `Approval applies this wording as a new version of ${finding.policy.code} and queues a remediation email. The prior wording stays in the audit trail.`
+                  : "Approval records the decision and queues a remediation email. No policy is mapped, so the register is unchanged."}
               </p>
             </div>
           </Card>

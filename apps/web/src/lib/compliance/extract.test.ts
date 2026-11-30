@@ -261,6 +261,26 @@ describe("obligation extraction", () => {
       "Cyber security incidents shall be reported to CERT-In within six hours.",
     );
   });
+
+  it("cites the evidence sentence, not the whole clause", () => {
+    const [result] = extractObligations(
+      clause(
+        "This chapter explains the background to the framework. Cyber security incidents shall be reported to CERT-In within six hours of detection. Monthly reports follow the same channel.",
+      ),
+    );
+
+    expect(result?.quote).toBe(
+      "Cyber security incidents shall be reported to CERT-In within six hours of detection.",
+    );
+  });
+
+  it("does not treat an unrelated localisation mention as a residency duty", () => {
+    const [result] = extractObligations(
+      clause("The Authority shall maintain a localisation register of its own offices."),
+    );
+
+    expect(result?.type).not.toBe("DATA_LOCALIZATION");
+  });
 });
 
 describe("duration variants", () => {

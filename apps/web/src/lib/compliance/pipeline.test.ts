@@ -45,6 +45,18 @@ describe("due dates", () => {
     expect(dueDateFor("MEDIUM", now).toISOString()).toBe("2026-12-10T12:00:00.000Z");
     expect(dueDateFor("LOW", now).toISOString()).toBe("2027-01-09T12:00:00.000Z");
   });
+
+  it("starts the clock at an effective date that has already passed", () => {
+    expect(dueDateFor("CRITICAL", now, new Date("2024-01-01T00:00:00.000Z")).toISOString()).toBe(
+      "2024-01-08T12:00:00.000Z",
+    );
+  });
+
+  it("does not let a future effective date delay remediation", () => {
+    expect(dueDateFor("CRITICAL", now, new Date("2027-06-01T00:00:00.000Z")).toISOString()).toBe(
+      "2026-11-17T12:00:00.000Z",
+    );
+  });
 });
 
 describe("clause pipeline", () => {
@@ -110,7 +122,7 @@ describe("clause pipeline", () => {
     expect(draft?.mapping.policyCode).toBe("POL-SEC-02");
     expect(draft?.finding.confidence).toBe(0.88);
     expect(draft?.finding.taskAssigneeEmail).toBe("owner@example.com");
-    expect(draft?.finding.dueDate.toISOString()).toBe("2026-11-17T12:00:00.000Z");
+    expect(draft?.finding.dueDate.toISOString()).toBe("2024-01-08T12:00:00.000Z");
     expect(draft?.obligation.criticNotes).toContain("exact substring");
   });
 

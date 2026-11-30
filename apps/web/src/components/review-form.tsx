@@ -101,8 +101,8 @@ export function ReviewForm({
         </span>
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-muted">
-        The decision is attributable, timestamped, and written to the audit trail. It never
-        publishes a policy.
+        The decision is attributable, timestamped, and written to the audit trail. Nothing reaches
+        the policy register without your approval.
       </p>
 
       <fieldset className="mt-4">
@@ -255,7 +255,8 @@ export function ReviewForm({
       </button>
 
       <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
-        Approval queues a remediation email to the mapped owner. No policy record is changed.
+        Approval applies the approved wording as a new version of the mapped policy, when one
+        exists, and queues a remediation email to its owner.
       </p>
     </div>
   );

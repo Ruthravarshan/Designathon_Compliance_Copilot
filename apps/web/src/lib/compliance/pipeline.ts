@@ -12,8 +12,14 @@ const DUE_DAYS: Record<Severity, number> = {
   LOW: 60,
 };
 
-export function dueDateFor(severity: Severity, now: Date): Date {
-  const due = new Date(now.getTime());
+/**
+ * Remediation target. When the circular was already effective, the clock starts
+ * at that date, so a missed requirement is correctly overdue instead of looking
+ * like it was discovered today. A future effective date does not delay action.
+ */
+export function dueDateFor(severity: Severity, now: Date, effectiveAt?: Date | null): Date {
+  const base = effectiveAt && effectiveAt.getTime() < now.getTime() ? effectiveAt : now;
+  const due = new Date(base.getTime());
   due.setUTCDate(due.getUTCDate() + DUE_DAYS[severity]);
   due.setUTCHours(12, 0, 0, 0);
   return due;
@@ -59,8 +65,10 @@ export function analyzeClause(input: AnalyzeClauseInput): FindingDraft[] {
       status: gap.status,
     });
 
-    const dueDate = dueDateFor(gap.severity, input.now);
     const compliant = gap.status === "COMPLIANT";
+    const dueDate = compliant
+      ? dueDateFor(gap.severity, input.now)
+      : dueDateFor(gap.severity, input.now, input.document.effectiveAt ?? null);
 
     return {
       obligation: {

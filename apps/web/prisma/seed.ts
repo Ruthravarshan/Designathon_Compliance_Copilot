@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Prisma, ReviewAction as PrismaReviewAction, ReviewStatus, Role } from "@prisma/client";
 import { analyzeClause } from "../src/lib/compliance/pipeline";
+import { findingSignature, isReviewableFinding } from "../src/lib/compliance/dedupe";
 import { scanCatalog } from "../src/lib/compliance/data-scan";
 import { embedTexts, embeddingModel, isEmbeddingConfigured } from "../src/lib/llm/embeddings";
 import { toVectorLiteral } from "../src/lib/search/vector";
@@ -356,6 +357,8 @@ async function seedDocuments(
     await db.obligation.deleteMany({ where: { workspaceId, documentId: document.id } });
     await db.documentClause.deleteMany({ where: { workspaceId, documentId: document.id } });
 
+    const seenSignatures = new Set<string>();
+
     for (const [index, clause] of clauses.entries()) {
       const clauseRow = await db.documentClause.create({
         data: {
@@ -384,6 +387,16 @@ async function seedDocuments(
       });
 
       for (const draft of drafts) {
+        if (!isReviewableFinding(draft)) {
+          continue;
+        }
+
+        const signature = findingSignature(draft);
+        if (seenSignatures.has(signature)) {
+          continue;
+        }
+        seenSignatures.add(signature);
+
         const obligation = await db.obligation.create({
           data: {
             workspaceId,

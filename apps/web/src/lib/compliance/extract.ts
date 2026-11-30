@@ -54,6 +54,36 @@ function normalize(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+function splitSentences(text: string): string[] {
+  const sentences =
+    text.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)?.map((sentence) => sentence.trim()) ?? [];
+  return sentences.filter((sentence) => sentence.length > 0);
+}
+
+/**
+ * The quote is the sentence that carries the matched duty, not the whole
+ * clause. This keeps the citation verifiable (still an exact substring) while
+ * showing the reviewer the evidence rather than a page of unrelated context.
+ */
+function evidenceQuote(text: string, patterns: readonly RegExp[]): string {
+  const sentences = splitSentences(text);
+  if (sentences.length <= 1) {
+    return text;
+  }
+
+  let best = "";
+  let bestScore = 0;
+  for (const sentence of sentences) {
+    const score = patterns.reduce((total, pattern) => total + (pattern.test(sentence) ? 1 : 0), 0);
+    if (score > bestScore) {
+      best = sentence;
+      bestScore = score;
+    }
+  }
+
+  return bestScore > 0 && best.length >= 12 ? best : text;
+}
+
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -225,7 +255,11 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
       build({
         type: "INCIDENT_REPORTING",
         requirement: { kind: "breach_notification", notifyPrincipals, recipients },
-        quote,
+        quote: evidenceQuote(text, [
+          /personal data breach/i,
+          /notify/i,
+          /data principal/i,
+        ]),
         sectionLabel: clause.sectionLabel,
         plainLanguage:
           "Personal data breaches must be notified to the Data Protection Board and the affected Data Principals.",
@@ -236,15 +270,19 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
     ];
   }
 
-  if (
-    /(stored|storage|located|reside|stored exclusively)[^.]{0,80}(within|in) india/i.test(text) ||
-    /localis|localiz/i.test(lower)
-  ) {
+  // Localisation needs a data/storage subject. A bare "localisation" mention
+  // (for example about an office or a document list) is not a residency duty.
+  const localisation =
+    /(stored|storage|located|reside|hosted|servers?)[^.]{0,80}(within|in)\s+india\b/i.test(text) ||
+    /\b(data|information)\b[^.]{0,80}\b(localis|localiz)/i.test(text) ||
+    /\b(localis|localiz)\w*\b[^.]{0,80}\b(data|information|servers?|storage)\b/i.test(text);
+
+  if (localisation) {
     return [
       build({
         type: "DATA_LOCALIZATION",
         requirement: { kind: "data_residency", region: "India" },
-        quote,
+        quote: evidenceQuote(text, [/localis|localiz|located|stored|storage|reside/i, /india/i]),
         sectionLabel: clause.sectionLabel,
         plainLanguage:
           "All regulated data must be stored exclusively on servers located within India.",
@@ -272,7 +310,10 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
               action: "vulnerability_assessment",
               months: duration.value,
             },
-            quote,
+            quote: evidenceQuote(text, [
+              /vulnerability assessment/i,
+              /once|every|months?|years?/i,
+            ]),
             sectionLabel: clause.sectionLabel,
             plainLanguage: `Critical IT systems must undergo a vulnerability assessment at least once every ${duration.value} months.`,
             actionRequired: `Move vulnerability assessments to a ${duration.value}-month cadence and retain the reports.`,
@@ -304,7 +345,7 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
               action: "penetration_testing",
               months: duration.value,
             },
-            quote,
+            quote: evidenceQuote(text, [/penetration test/i, /once|every|months?|years?/i]),
             sectionLabel: clause.sectionLabel,
             plainLanguage: `Critical IT systems must undergo penetration testing at least once every ${duration.value} months.`,
             actionRequired: `Run penetration tests at least every ${duration.value} months and track remediation.`,
@@ -340,7 +381,11 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
             hours: duration.value,
             recipients,
           },
-          quote,
+          quote: evidenceQuote(text, [
+            /cyber incident|security incident/i,
+            /report|notify/i,
+            /hours?|hrs?/i,
+          ]),
           sectionLabel: clause.sectionLabel,
           plainLanguage: `Cyber incidents must be reported to ${recipients.join(" and ")} within ${duration.value} hours of detection.`,
           actionRequired: `Cut the incident reporting SLA to ${duration.value} hours and rehearse the runbook.`,
@@ -366,7 +411,7 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
       build({
         type: "THIRD_PARTY_AUDIT",
         requirement: { kind: "third_party_audit" },
-        quote,
+        quote: evidenceQuote(text, [/audit/i, /cloud|service provider/i]),
         sectionLabel: clause.sectionLabel,
         plainLanguage:
           "The regulated entity must retain a right to audit its cloud service providers.",
@@ -382,7 +427,9 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
       build({
         type: "CRYPTOGRAPHY",
         requirement: { kind: "key_management", standard: "byok" },
-        quote,
+        quote: evidenceQuote(text, [
+          /bring your own key|byok|customer-managed key|key management/i,
+        ]),
         sectionLabel: clause.sectionLabel,
         plainLanguage:
           "Cryptographic keys for regulated data must follow a bring-your-own-key (BYOK) model.",
@@ -400,7 +447,7 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
         build({
           type: "LOGGING",
           requirement: { kind: "log_retention_days", days: duration.value },
-          quote,
+          quote: evidenceQuote(text, [/\blogs?\b/i, /retain|retention/i, /days?/i]),
           sectionLabel: clause.sectionLabel,
           plainLanguage: `System logs must be retained for at least ${duration.value} days.`,
           actionRequired: `Extend immutable log retention to at least ${duration.value} days.`,
@@ -426,7 +473,7 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
       build({
         type: "DATA_RETENTION",
         requirement: { kind: "erasure_on_withdrawal" },
-        quote,
+        quote: evidenceQuote(text, [/erase|erasure/i]),
         sectionLabel: clause.sectionLabel,
         plainLanguage:
           "Personal data must be erased when consent is withdrawn or the purpose is served, unless retention is legally required.",
@@ -442,7 +489,7 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
       build({
         type: "CONSENT",
         requirement: { kind: "consent_withdrawal", standard: "comparable_ease" },
-        quote,
+        quote: evidenceQuote(text, [/withdraw|withdrawal|revoke/i, /consent/i]),
         sectionLabel: clause.sectionLabel,
         plainLanguage: "Customers must be able to withdraw consent as easily as they gave it.",
         actionRequired: "Ship a self-service consent withdrawal path with comparable ease.",
@@ -460,7 +507,7 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
       build({
         type: "CONSENT",
         requirement: { kind: "third_party_sharing_consent" },
-        quote,
+        quote: evidenceQuote(text, [/third part/i, /consent|sharing/i]),
         sectionLabel: clause.sectionLabel,
         plainLanguage:
           "Explicit consent must be obtained before sharing customer data with any third party.",
@@ -481,7 +528,10 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
             action: "disaster_recovery_drill",
             months: duration.value,
           },
-          quote,
+          quote: evidenceQuote(text, [
+            /disaster recovery|business continuity/i,
+            /drill|once|every/i,
+          ]),
           sectionLabel: clause.sectionLabel,
           plainLanguage: `Disaster recovery drills must run at least once every ${duration.value} months.`,
           actionRequired: `Run DR drills every ${duration.value} months and publish the results.`,
@@ -507,7 +557,7 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
       build({
         type: "GOVERNANCE",
         requirement: { kind: "board_reporting" },
-        quote,
+        quote: evidenceQuote(text, [/ciso|chief information security/i, /board/i]),
         sectionLabel: clause.sectionLabel,
         plainLanguage: "The CISO must report to the Board or a Board-level committee.",
         actionRequired: "Change the CISO reporting line to the Board or a Board-level committee.",
@@ -521,7 +571,7 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
       build({
         type: "GOVERNANCE",
         requirement: { kind: "risk_committee" },
-        quote,
+        quote: evidenceQuote(text, [/risk management committee/i]),
         sectionLabel: clause.sectionLabel,
         plainLanguage: "The Board must constitute a Risk Management Committee.",
         actionRequired:
@@ -536,7 +586,7 @@ export function extractObligations(clause: SourceClause): ExtractedObligation[] 
       build({
         type: "GRIEVANCE",
         requirement: { kind: "grievance_contact" },
-        quote,
+        quote: evidenceQuote(text, [/grievance|data protection officer|complaint/i]),
         sectionLabel: clause.sectionLabel,
         plainLanguage:
           "The data fiduciary must publish a grievance or Data Protection Officer contact.",

@@ -27,6 +27,15 @@ describe("citation verification", () => {
     expect(verifyCitation(`  ${source}  `, `  ${source}  `).verified).toBe(true);
   });
 
+  it("normalizes internal whitespace without accepting a paraphrase", () => {
+    expect(
+      verifyCitation(
+        "Cyber  security\nincidents shall be reported to CERT-In within six hours.",
+        "Cyber security incidents shall be reported to CERT-In within six hours.",
+      ).verified,
+    ).toBe(true);
+  });
+
   it("produces critic notes for mapped and unmapped findings", () => {
     expect(criticNotes({ verified: true, reason: "OK." }, true)).toBe(
       "OK. Internal mapping found.",

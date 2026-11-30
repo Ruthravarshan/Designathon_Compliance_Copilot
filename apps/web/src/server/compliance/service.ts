@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { analyzeClause } from "@/lib/compliance/pipeline";
+import { findingSignature, isReviewableFinding } from "@/lib/compliance/dedupe";
 import { parseDocumentText } from "@/lib/compliance/parse";
 import {
   answerFromPassages,
@@ -47,6 +48,26 @@ const INGEST_TRANSACTION = { maxWait: 30_000, timeout: 300_000 } as const;
 
 function round(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/**
+ * The redline's `after` text is `CODE §section — wording`. The policy body is
+ * the part after the separator; the prefix is display context for the reviewer.
+ */
+function policyBodyFromRedline(redlineAfter: string): string {
+  const separator = redlineAfter.indexOf(" — ");
+  return (separator >= 0 ? redlineAfter.slice(separator + 3) : redlineAfter).trim();
+}
+
+function nextPolicyVersion(version: string): string {
+  const match = /^(v?)(\d+)\.(\d+)(?:\.(\d+))?$/.exec(version.trim());
+  if (!match) {
+    return `${version}.1`;
+  }
+  const [, prefix, major, minor, patch] = match;
+  return patch === undefined
+    ? `${prefix}${major}.${Number(minor) + 1}`
+    : `${prefix}${major}.${minor}.${Number(patch) + 1}`;
 }
 
 function notFound(what: string): never {
@@ -653,12 +674,54 @@ export async function reviewFinding(
     reviewStatus: existing.reviewStatus,
     approvedWording: existing.approvedWording,
   };
-  const updated = {
+  const updated: Record<string, unknown> = {
     reviewStatus: input.action,
     approvedWording,
   };
 
   await db.$transaction(async (tx) => {
+    // A human approval is the only path that writes the register. The applied
+    // body is the edited wording, or the drafted redline for a plain approval.
+    if (input.action !== "REJECTED" && existing.policyId) {
+      const policy = await tx.internalPolicy.findFirst({
+        where: { id: existing.policyId, workspaceId: actor.workspaceId },
+      });
+      const body = (approvedWording ?? policyBodyFromRedline(existing.redlineAfter)).trim();
+
+      if (policy && body.length >= 12) {
+        const toVersion = nextPolicyVersion(policy.version);
+        await tx.internalPolicy.update({
+          where: { id: policy.id },
+          data: { text: body, version: toVersion, reviewedAt },
+        });
+
+        updated.policy = {
+          code: policy.code,
+          fromVersion: policy.version,
+          toVersion,
+        };
+
+        await recordAudit(
+          {
+            workspaceId: actor.workspaceId,
+            actorId: actor.userId,
+            action: "policy.version_updated",
+            entity: "InternalPolicy",
+            entityId: policy.id,
+            metadata: {
+              findingId: existing.id,
+              findingReference: existing.obligation.reference,
+              code: policy.code,
+              fromVersion: policy.version,
+              toVersion,
+              previousTextChecksum: createHash("sha256").update(policy.text).digest("hex"),
+            },
+          },
+          tx,
+        );
+      }
+    }
+
     await tx.finding.update({
       where: { id: existing.id },
       data: {
@@ -871,6 +934,8 @@ export async function ingestDocument(
 
   let obligationCount = 0;
   let findingCount = 0;
+  let skippedUnclassified = 0;
+  let skippedDuplicates = 0;
 
   const documentId = await db.$transaction(async (tx) => {
     const document = await tx.regulatoryDocument.create({
@@ -910,6 +975,8 @@ export async function ingestDocument(
       },
     });
 
+    const seenSignatures = new Set<string>();
+
     for (const [index, clause] of clauses.entries()) {
       const clauseRow = await tx.documentClause.create({
         data: {
@@ -938,6 +1005,18 @@ export async function ingestDocument(
       });
 
       for (const draft of drafts) {
+        if (!isReviewableFinding(draft)) {
+          skippedUnclassified += 1;
+          continue;
+        }
+
+        const signature = findingSignature(draft);
+        if (seenSignatures.has(signature)) {
+          skippedDuplicates += 1;
+          continue;
+        }
+        seenSignatures.add(signature);
+
         const obligation = await tx.obligation.create({
           data: {
             workspaceId: actor.workspaceId,
@@ -1003,6 +1082,8 @@ export async function ingestDocument(
           regulator: input.regulator,
           clauses: clauses.length,
           obligations: obligationCount,
+          skippedUnclassified,
+          skippedDuplicates,
         },
       },
       tx,
