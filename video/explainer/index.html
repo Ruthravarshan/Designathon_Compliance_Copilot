@@ -1636,15 +1636,523 @@
         line-height: 1.7;
       }
 
+      /* ---------- motion layer ---------- */
+      @keyframes rise-in {
+        from {
+          opacity: 0;
+          transform: translate3d(0, 16px, 0);
+        }
+        to {
+          opacity: 1;
+          transform: translate3d(0, 0, 0);
+        }
+      }
+      @keyframes underline-in {
+        to {
+          transform: scaleX(1);
+        }
+      }
+      @keyframes mark-in {
+        to {
+          background-size: 100% 100%;
+        }
+      }
+      @keyframes bar-in {
+        from {
+          transform: scaleX(0);
+        }
+        to {
+          transform: scaleX(1);
+        }
+      }
+      @keyframes scan-y {
+        0% {
+          transform: translateY(-150px);
+          opacity: 0;
+        }
+        12% {
+          opacity: 1;
+        }
+        88% {
+          opacity: 1;
+        }
+        100% {
+          transform: translateY(430px);
+          opacity: 0;
+        }
+      }
+      @keyframes hop {
+        0% {
+          left: 2px;
+          opacity: 0;
+        }
+        25% {
+          opacity: 1;
+        }
+        75% {
+          opacity: 1;
+        }
+        100% {
+          left: 20px;
+          opacity: 0;
+        }
+      }
+      @keyframes step-light {
+        0%,
+        100% {
+          color: rgba(255, 255, 255, 0.55);
+        }
+        12% {
+          color: #ffffff;
+        }
+        24% {
+          color: rgba(255, 255, 255, 0.55);
+        }
+      }
+      @keyframes sheen-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes live-pulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(60, 44, 218, 0.3);
+        }
+        70% {
+          box-shadow: 0 0 0 8px rgba(60, 44, 218, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(60, 44, 218, 0);
+        }
+      }
+      @keyframes sweep-in {
+        0% {
+          opacity: 0;
+          transform: translateX(-130%);
+        }
+        12% {
+          opacity: 1;
+        }
+        78% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          transform: translateX(130%);
+        }
+      }
+      @keyframes drift-a {
+        from {
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+        to {
+          transform: translate3d(90px, 60px, 0) scale(1.12);
+        }
+      }
+      @keyframes drift-b {
+        from {
+          transform: translate3d(0, 0, 0) scale(1.08);
+        }
+        to {
+          transform: translate3d(-80px, 90px, 0) scale(1);
+        }
+      }
+      @keyframes drift-c {
+        from {
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+        to {
+          transform: translate3d(-70px, -50px, 0) scale(1.1);
+        }
+      }
+
+      .aurora {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .aurora i {
+        position: absolute;
+        display: block;
+        border-radius: 50%;
+        will-change: transform;
+      }
+
+      .aurora .a1 {
+        width: 820px;
+        height: 820px;
+        left: -220px;
+        top: -260px;
+        background: radial-gradient(
+          circle at 50% 50%,
+          rgba(60, 44, 218, 0.065),
+          rgba(60, 44, 218, 0.02) 45%,
+          rgba(60, 44, 218, 0) 70%
+        );
+        animation: drift-a 46s ease-in-out infinite alternate;
+      }
+
+      .aurora .a2 {
+        width: 760px;
+        height: 760px;
+        right: -260px;
+        top: -160px;
+        background: radial-gradient(
+          circle at 50% 50%,
+          rgba(29, 134, 255, 0.055),
+          rgba(29, 134, 255, 0.015) 48%,
+          rgba(29, 134, 255, 0) 72%
+        );
+        animation: drift-b 58s ease-in-out infinite alternate;
+      }
+
+      .aurora .a3 {
+        width: 900px;
+        height: 900px;
+        left: 280px;
+        bottom: -460px;
+        background: radial-gradient(
+          circle at 50% 50%,
+          rgba(60, 44, 218, 0.045),
+          rgba(60, 44, 218, 0.012) 45%,
+          rgba(60, 44, 218, 0) 70%
+        );
+        animation: drift-c 70s ease-in-out infinite alternate;
+      }
+
+      .sweep {
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(-130%);
+        background: linear-gradient(
+          100deg,
+          rgba(255, 255, 255, 0) 32%,
+          rgba(255, 255, 255, 0.34) 46%,
+          rgba(60, 44, 218, 0.07) 52%,
+          rgba(255, 255, 255, 0) 66%
+        );
+      }
+
+      .sweep.run {
+        animation: sweep-in 0.85s cubic-bezier(0.45, 0, 0.2, 1) both;
+      }
+
+      .anim {
+        opacity: 0;
+      }
+
+      .scene.active .anim {
+        animation: rise-in 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation-delay: calc(var(--d, 0) * 1ms);
+      }
+
+      /* hook: highlighter sweep under the payoff line */
+      .hook-title em {
+        position: relative;
+        display: inline-block;
+        z-index: 0;
+      }
+
+      .hook-title em::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 3px;
+        height: 0.16em;
+        z-index: -1;
+        background: rgba(60, 44, 218, 0.18);
+        transform: scaleX(0);
+        transform-origin: left;
+      }
+
+      .scene.active .hook-title em::after {
+        animation: underline-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.55s forwards;
+      }
+
+      /* problem: the red mark draws in */
+      .paper-quote mark {
+        background-color: transparent;
+        background-image: linear-gradient(rgba(218, 45, 44, 0.13), rgba(218, 45, 44, 0.13));
+        background-repeat: no-repeat;
+        background-size: 0% 100%;
+      }
+
+      .scene.active .paper-quote mark {
+        animation: mark-in 0.8s ease-out 1s forwards;
+      }
+
+      /* ingest: scan accents light up card by card */
+      .step::after {
+        content: "";
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: -1px;
+        height: 2px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, var(--brand), rgba(60, 44, 218, 0.15));
+        transform: scaleX(0);
+        transform-origin: left;
+      }
+
+      .scene.active .step::after {
+        animation: underline-in 0.6s ease-out both;
+        animation-delay: calc(0.7s + var(--d, 0) * 1ms);
+      }
+
+      /* verify: weighted bars grow, total lands */
+      .scene.active .fbar i {
+        animation: bar-in 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+
+      .formula > .fbar:nth-child(2) i {
+        animation-delay: 0.35s;
+      }
+
+      .formula > .fbar:nth-child(4) i {
+        animation-delay: 0.55s;
+      }
+
+      .formula > .fbar:nth-child(6) i {
+        animation-delay: 0.75s;
+      }
+
+      .scene.active .total b {
+        animation: rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) 1.05s both;
+      }
+
+      /* findings: a review sweep across the live queue */
+      .shot.scan::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 120px;
+        pointer-events: none;
+        background: linear-gradient(
+          to bottom,
+          rgba(60, 44, 218, 0) 0%,
+          rgba(60, 44, 218, 0.1) 50%,
+          rgba(60, 44, 218, 0) 100%
+        );
+        transform: translateY(-150px);
+      }
+
+      .scene.active .shot.scan::after {
+        animation: scan-y 5s ease-in-out 1s infinite;
+      }
+
+      /* review: the active decision breathes */
+      .scene.active .decision.active {
+        animation: focus-glow 3.2s ease-in-out 1.2s infinite;
+      }
+
+      @keyframes focus-glow {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 rgba(60, 44, 218, 0);
+        }
+        50% {
+          box-shadow: 0 0 0 4px rgba(60, 44, 218, 0.09);
+        }
+      }
+
+      /* redline: inserted wording inks in */
+      .scene.active .redline-body .ins {
+        animation: rise-in 0.55s ease-out both;
+      }
+
+      .redline-body span:nth-child(2).ins {
+        animation-delay: 0.9s;
+      }
+
+      .redline-body span:nth-child(5).ins {
+        animation-delay: 1.15s;
+      }
+
+      /* architecture: data hops along the arrows */
+      .arch-arrow {
+        position: relative;
+      }
+
+      .arch-arrow::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 2px;
+        width: 5px;
+        height: 5px;
+        margin-top: -2.5px;
+        border-radius: 50%;
+        background: var(--brand);
+        opacity: 0;
+      }
+
+      .scene.active .arch-arrow::after {
+        animation: hop 2.4s linear infinite;
+      }
+
+      .arch-arrow:nth-child(2)::after {
+        animation-delay: 0.2s;
+      }
+
+      .arch-arrow:nth-child(4)::after {
+        animation-delay: 0.85s;
+      }
+
+      .arch-arrow:nth-child(6)::after {
+        animation-delay: 1.5s;
+      }
+
+      /* value: accent line per card */
+      .vcard {
+        position: relative;
+        overflow: hidden;
+      }
+
+      .vcard::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 2px;
+        background: linear-gradient(90deg, var(--brand), rgba(60, 44, 218, 0));
+        transform: scaleX(0);
+        transform-origin: left;
+      }
+
+      .scene.active .vcard::before {
+        animation: underline-in 0.7s ease-out both;
+        animation-delay: calc(0.55s + var(--d, 0) * 1ms);
+      }
+
+      /* close: the spine lights up, the card catches the light */
+      .scene.active .process span {
+        animation: step-light 5.6s ease-in-out infinite;
+      }
+
+      .process span:nth-of-type(1) {
+        animation-delay: 0.9s;
+      }
+      .process span:nth-of-type(2) {
+        animation-delay: 1.6s;
+      }
+      .process span:nth-of-type(3) {
+        animation-delay: 2.3s;
+      }
+      .process span:nth-of-type(4) {
+        animation-delay: 3s;
+      }
+      .process span:nth-of-type(5) {
+        animation-delay: 3.7s;
+      }
+      .process span:nth-of-type(6) {
+        animation-delay: 4.4s;
+      }
+      .process span:nth-of-type(7) {
+        animation-delay: 5.1s;
+      }
+
+      .close-card::before {
+        content: "";
+        position: absolute;
+        inset: -40%;
+        z-index: 0;
+        pointer-events: none;
+        background: conic-gradient(
+          from 120deg at 30% 20%,
+          rgba(255, 255, 255, 0) 0deg,
+          rgba(255, 255, 255, 0.08) 60deg,
+          rgba(255, 255, 255, 0) 120deg
+        );
+        animation: sheen-spin 18s linear infinite;
+      }
+
+      /* chrome: live dot, progress head */
+      .live-dot {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        margin-right: -9px;
+        border-radius: 50%;
+        background: var(--brand);
+        animation: live-pulse 2.6s ease-out infinite;
+      }
+
+      #progressFill {
+        position: relative;
+        box-shadow: 0 0 12px rgba(60, 44, 218, 0.5);
+      }
+
+      #progressFill::after {
+        content: "";
+        position: absolute;
+        right: -3px;
+        top: -6px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #fff;
+        border: 2px solid var(--brand);
+        box-shadow: 0 0 10px rgba(60, 44, 218, 0.7);
+      }
+
       body.no-anim .scene,
-      body.no-anim .shot img {
+      body.no-anim .shot img,
+      body.no-anim .anim,
+      body.no-anim .step::after,
+      body.no-anim .vcard::before,
+      body.no-anim .arch-arrow::after,
+      body.no-anim .shot.scan::after,
+      body.no-anim .hook-title em::after,
+      body.no-anim .paper-quote mark,
+      body.no-anim .redline-body .ins,
+      body.no-anim .process span,
+      body.no-anim .decision.active,
+      body.no-anim .close-card::before,
+      body.no-anim .live-dot,
+      body.no-anim .total b,
+      body.no-anim .fbar i {
         transition: none !important;
         animation: none !important;
+      }
+
+      body.no-anim .anim {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+
+      body.no-anim .hook-title em::after {
+        transform: scaleX(1);
+      }
+
+      body.no-anim .paper-quote mark {
+        background-size: 100% 100%;
+      }
+
+      body.no-anim .step::after,
+      body.no-anim .vcard::before {
+        transform: scaleX(1);
+      }
+
+      body.no-anim .sweep {
+        display: none;
       }
     </style>
   </head>
   <body>
     <div id="stage">
+      <div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+      <div class="sweep" id="sweep" aria-hidden="true"></div>
       <header class="topbar">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">
@@ -1662,6 +2170,7 @@
           <span class="brand-by">by Hexaware</span>
         </div>
         <div class="topbar-meta">
+          <span class="live-dot" aria-hidden="true"></span>
           <span>5-minute explainer</span>
           <span class="scene-count" id="sceneCount">01 / 12</span>
         </div>
@@ -1674,8 +2183,8 @@
         data-label="THE HOOK"
         data-narration="Regulators publish faster than compliance teams can read. One circular can touch dozens of policies, and the decision that follows often lives in an email. PolicyPulse is the workspace that keeps the proof: the clause, the change, and the person who signed it off. Regulatory change, with receipts."
       >
-        <div class="hook-grid">
-          <div>
+        <div class="hook-grid" data-stagger>
+          <div data-stagger>
             <div class="kicker">The hook</div>
             <h1 class="hook-title">Regulatory change, <em>with receipts.</em></h1>
             <p class="hook-sub">
@@ -1713,11 +2222,11 @@
         data-label="THE PROBLEM"
         data-narration="Here is the expensive failure. A long IRDAI or RBI circular lands as a PDF. An analyst highlights every sentence that says shall, guesses which policy it touches, and chases the owner. Months later, an auditor asks why a control changed. If the answer is a memory or a forwarded email, the decision cannot be defended. The problem is not effort. It is evidence."
       >
-        <div class="split" style="grid-template-columns: 500px 1fr; gap: 56px">
+        <div class="split" data-stagger style="grid-template-columns: 500px 1fr; gap: 56px">
           <div>
             <div class="kicker">The problem</div>
             <h1 style="font-size: 38px">A decision you cannot defend is the expensive failure.</h1>
-            <div class="failure-list">
+            <div class="failure-list" data-stagger>
               <div class="failure"><span>01</span><span><b>No clause.</b> The paraphrase cannot be traced to a page.</span></div>
               <div class="failure"><span>02</span><span><b>No reason.</b> Severity came from memory, not a rule.</span></div>
               <div class="failure"><span>03</span><span><b>No record.</b> The approval lives in an inbox, not an audit trail.</span></div>
@@ -1762,11 +2271,11 @@
         data-narration="PolicyPulse starts with a real source. An owner adds a tracked regulator source, uploads a PDF, or pastes a link. The fetch is allowlist-bound and guarded against server-side request forgery. Checksums deduplicate it. The original PDF and its source URL are stored. Extraction then reads the document page by page, clause by clause. If a source is not configured, the app says so. It never invents a document."
       >
         <div class="kicker">01 · Ingest</div>
-        <div class="scene-head">
+        <div class="scene-head" data-stagger>
           <h1>Start with the source. Keep the original.</h1>
           <span class="chip brand">Shipped in this build</span>
         </div>
-        <div class="pipeline">
+        <div class="pipeline" data-stagger>
           <div class="step">
             <div class="step-num">01</div>
             <h3>Source</h3>
@@ -1829,8 +2338,8 @@
         data-label="VERIFY"
         data-narration="Every obligation keeps its evidence. The quoted sentence must be an exact substring of the stored clause, at least twelve characters, or it is flagged for review instead of shown as proof. Mapping to an internal policy is scored, and the confidence you see is a published formula: forty percent citation, thirty-five percent mapping, twenty-five percent rule certainty. Not a model's opinion."
       >
-        <div class="split" style="grid-template-columns: 360px 1fr; gap: 44px">
-          <div class="rail">
+        <div class="split" data-stagger style="grid-template-columns: 360px 1fr; gap: 44px">
+          <div class="rail" data-stagger>
             <div>
               <div class="kicker">02 · Verify</div>
               <h1 style="font-size: 36px">Every quote is checked before it counts.</h1>
@@ -1848,7 +2357,7 @@
               <span class="chip ok">Exact substring · min 12 chars</span>
             </div>
           </div>
-          <div class="shot-wrap" style="align-self: center">
+          <div class="shot-wrap" data-stagger style="align-self: center">
             <div class="shot-label"><span>SOURCE CLAUSE · IRDAI · SECTION 4.2 · PAGE 12</span><span>LIVE APP</span></div>
             <div class="shot kb-c" style="width: 760px; height: 240px">
               <img
@@ -1880,8 +2389,8 @@
         data-label="FINDINGS"
         data-narration="Gaps become findings. Each row carries severity, the mapped policy, a deadline, and a review state. Critical first, then deadline. This is the demo workspace, seeded and badged, not a benchmark. What matters is that order and severity come from rules, not from a model's mood."
       >
-        <div class="split tight" style="height: 100%">
-          <div class="queue-rail">
+        <div class="split tight" data-stagger style="height: 100%">
+          <div class="queue-rail" data-stagger>
             <div>
               <div class="kicker">03 · Assess</div>
               <h2>Gaps become a review queue.</h2>
@@ -1898,7 +2407,7 @@
           </div>
           <div class="shot-wrap">
             <div class="shot-label"><span>FINDINGS · SEVERITY → DEADLINE → REVIEW</span><span>LIVE APP</span></div>
-            <div class="shot kb-b" style="width: 800px; height: 400px">
+            <div class="shot kb-b scan" style="width: 800px; height: 400px">
               <img
                 src="../shots/_findings.png"
                 alt="Findings queue ordered by severity with mapped policies and deadlines"
@@ -1922,20 +2431,20 @@
         data-label="PROOF & REDLINE"
         data-narration="Open one finding and the whole argument is on one page. The source clause, its regulator, section, page, and the internal policy it maps to. Below it, a word-level draft redline: what would be removed, what would be added. Read the label: drafted redline, not published. PolicyPulse never edits your policy register, and an unverified quote never reaches this page. Confidence is broken down, not asserted."
       >
-        <div class="proof-layout">
+        <div class="proof-layout" data-stagger>
           <div class="rail" style="justify-content: flex-start; gap: 14px">
             <div>
               <div class="kicker">04 · Explain</div>
               <h1 style="font-size: 34px">One page holds the whole argument.</h1>
             </div>
-            <div class="proof-list">
+            <div class="proof-list" data-stagger>
               <div class="proof-item"><span>01</span><div><h4>Source clause</h4><p>Regulator, section, page, exact sentence.</p></div></div>
               <div class="proof-item"><span>02</span><div><h4>Internal mapping</h4><p>Policy and control, with a score and a gap reason.</p></div></div>
               <div class="proof-item"><span>03</span><div><h4>Draft redline</h4><p>Word-level before and after. Drafted, never published.</p></div></div>
             </div>
             <div class="chip danger">Drafted redline · not published</div>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 10px">
+          <div data-stagger style="display: flex; flex-direction: column; gap: 10px">
             <div class="shot-wrap">
               <div class="shot-label"><span>01 · SOURCE CLAUSE · IRDAI §4.2 · P.12</span><span>LIVE APP</span></div>
               <div class="shot kb-c" style="width: 760px; height: 228px">
@@ -1985,12 +2494,12 @@
         data-narration="An authorized officer decides: approve the draft, approve with edits, or reject. A rejection needs a written reason. The decision, the review event, and the audit row commit together. The email is queued through the outbox, not sent inside the request; if sending fails, the decision still stands and the message waits. The record is append-only. There is no edit or delete for a decision once it is made."
       >
         <div class="kicker">05 · Decide</div>
-        <div class="scene-head">
+        <div class="scene-head" data-stagger>
           <h1 style="font-size: 37px">A person decides. The system records it.</h1>
         </div>
-        <div class="review-layout">
+        <div class="review-layout" data-stagger>
           <div>
-            <div class="decisions">
+            <div class="decisions" data-stagger>
               <div class="decision active"><span class="radio"></span><div><b>Approve draft</b><small>Accept the wording and queue the owner task.</small></div></div>
               <div class="decision"><span class="radio"></span><div><b>Approve with edits</b><small>The officer adjusts wording before recording.</small></div></div>
               <div class="decision"><span class="radio"></span><div><b>Reject</b><small>A written reason is required. Stored, audited, emailed.</small></div></div>
@@ -2033,7 +2542,7 @@
         data-label="GROUNDED Q&A"
         data-narration="Policy Q&A answers from stored clauses and policies, not from the open internet. Ask whether payment data can sit in Singapore, and the answer quotes the RBI clause and links the page it came from. When the evidence is missing, the assistant refuses instead of guessing. If Gemini is unavailable, retrieval still answers with quoted clauses, and the interface says which path ran."
       >
-        <div class="split" style="grid-template-columns: 330px 1fr; gap: 46px">
+        <div class="split" data-stagger style="grid-template-columns: 330px 1fr; gap: 46px">
           <div class="rail">
             <div>
               <div class="kicker">06 · Ask</div>
@@ -2050,7 +2559,7 @@
           </div>
           <div class="qa-panel">
             <div class="qa-head"><span>Policy Q&amp;A</span><span class="mono" style="font-size: 8px; color: var(--muted)">WORKSPACE-SCOPED</span></div>
-            <div class="qa-body">
+            <div class="qa-body" data-stagger>
               <div class="bubble-q">Can we store payment data in Singapore?</div>
               <div class="answer">
                 <p>
@@ -2095,7 +2604,7 @@
         data-label="WATCH & OUTBOX"
         data-narration="Watch runs check the regulator sources you track. New documents are checksummed against what you already hold, so the same circular is never ingested twice. Owners see run history and posture alerts. Email follows the work: circular received, decision recorded, assignment created. Everything lands in the outbox, with preferences and suppression respected."
       >
-        <div class="split" style="grid-template-columns: 350px 1fr; gap: 46px">
+        <div class="split" data-stagger style="grid-template-columns: 350px 1fr; gap: 46px">
           <div class="rail">
             <div>
               <div class="kicker">07 · Watch</div>
@@ -2111,7 +2620,7 @@
             </div>
           </div>
           <div>
-            <div class="watch-panel">
+            <div class="watch-panel" data-stagger>
               <div class="watch-head"><span>Regulatory watch</span><span class="mono" style="font-size: 8px; color: var(--muted)">WORKFLOW VIEW · DEMO</span></div>
               <div class="wrow">
                 <div class="name">RBI<span class="sub">master directions</span></div>
@@ -2176,7 +2685,7 @@
           <span class="chip">Shipped architecture</span>
         </div>
         <div class="arch">
-          <div class="arch-row">
+          <div class="arch-row" data-stagger>
             <div class="arch-node">
               <div class="an-k">Client</div>
               <div class="an-t">Browser</div>
@@ -2201,18 +2710,18 @@
               <div class="an-sub">Email, watch runs, storage cleanup</div>
             </div>
           </div>
-          <div class="boundaries">
+          <div class="boundaries" data-stagger>
             <div class="boundary"><b>File proxy</b><span>Authorized, range-capable, no-store. Storage credentials stay server-side.</span></div>
             <div class="boundary"><b>Worker</b><span>Bounded batches, retries, stale-lock recovery. A send never rolls back a decision.</span></div>
             <div class="boundary"><b>AI boundary</b><span>Gemini key is server-only. Every quote is re-checked; deterministic fallback remains.</span></div>
           </div>
-          <div class="arch-foot">
+          <div class="arch-foot" data-stagger>
             <span class="chip">Audit on access + status changes</span>
             <span class="chip">Rate limits on auth, upload, writes</span>
             <span class="chip">Structured, redacted logs</span>
             <span class="chip">Dark / responsive / keyboard</span>
           </div>
-          <div class="failure-row">
+          <div class="failure-row" data-stagger>
             <div class="fnote"><b>Cross-tenant ID</b> → 404, no existence leak.</div>
             <div class="fnote"><b>Email provider down</b> → decision stands, message queued.</div>
             <div class="fnote"><b>Model unavailable</b> → deterministic extractive fallback, labelled.</div>
@@ -2235,21 +2744,21 @@
         data-narration="The value is not magic. The first pass is faster because the reading and matching are done. Severity is consistent because a rule sets it. Decisions are defensible because the quote, the reason, and the reviewer travel with them. Audit preparation is already finished when the auditor arrives."
       >
         <div class="kicker">09 · Value</div>
-        <div class="value-layout">
+        <div class="value-layout" data-stagger>
           <div>
             <div class="value-quote">The value is not a score. It is a <em>defensible file.</em></div>
             <p class="lede" style="font-size: 13px; margin-top: 16px">
               No invented ROI. The workflow itself is the return: read, matched, drafted, decided, recorded.
             </p>
           </div>
-          <div class="value-cards">
+          <div class="value-cards" data-stagger>
             <div class="vcard"><div class="vk">Speed</div><h3>Faster first pass</h3><p>Reading and matching are done before the officer starts.</p></div>
             <div class="vcard"><div class="vk">Consistency</div><h3>Rules set severity</h3><p>Same inputs, same result — not a model's mood.</p></div>
             <div class="vcard"><div class="vk">Defensibility</div><h3>Evidence travels</h3><p>Quote, reason, reviewer, and timestamp stay attached.</p></div>
             <div class="vcard"><div class="vk">Readiness</div><h3>Audit-ready by default</h3><p>The history is written while the work happens.</p></div>
           </div>
         </div>
-        <div class="honesty">
+        <div class="honesty" data-stagger>
           <span class="chip">No invented ROI</span>
           <span class="chip">No fabricated benchmarks</span>
           <span class="chip">No autonomous publishing</span>
@@ -2272,10 +2781,10 @@
       >
         <div class="close-card">
           <div class="close-kicker">Shipped today · designed next</div>
-          <div class="close-top">
+          <div class="close-top" data-stagger>
             <div class="close-col">
               <h3>Shipped in this build</h3>
-              <ul class="close-list">
+              <ul class="close-list" data-stagger>
                 <li>URL / PDF ingestion</li>
                 <li>Verified quotes</li>
                 <li>Findings + redlines</li>
@@ -2288,7 +2797,7 @@
             </div>
             <div class="close-col">
               <h3>Designed next</h3>
-              <ul class="close-list next">
+              <ul class="close-list next" data-stagger>
                 <li>Production SSO wiring</li>
                 <li>Owner-editable matrix</li>
                 <li>Assignment reminders</li>
@@ -2348,6 +2857,24 @@
           if (s.dataset.center) s.classList.add("center");
         });
 
+        // Staggered entrances: each [data-stagger] reveals its direct children in order.
+        scenes.forEach((scene) => {
+          scene.querySelectorAll("[data-stagger]").forEach((group) => {
+            Array.from(group.children).forEach((child, i) => {
+              child.classList.add("anim");
+              child.style.setProperty("--d", String(Math.min(i * 90, 540)));
+            });
+          });
+        });
+
+        const sweep = document.getElementById("sweep");
+        const runSweep = () => {
+          if (document.body.classList.contains("no-anim")) return;
+          sweep.classList.remove("run");
+          void sweep.offsetWidth;
+          sweep.classList.add("run");
+        };
+
         const ticks = document.getElementById("ticks");
         starts.forEach((s) => {
           const tick = document.createElement("span");
@@ -2377,6 +2904,7 @@
           void el.offsetWidth;
           el.classList.add("active");
           counter.textContent = pad(index + 1) + " / " + pad(scenes.length);
+          if (index > 0) runSweep();
         }
 
         function tick() {
@@ -2433,20 +2961,34 @@
           }
           setScene(index);
           fill.style.width = Math.min(100, (t / total) * 100) + "%";
-          requestAnimationFrame(() => document.body.classList.remove("no-anim"));
         };
 
         window.__manifest = { total, durations, starts };
 
-        // Start only after the brand font is ready, so the recording never
-        // captures a fallback-font flash.
+        // Start after the brand font and scene 1's screenshot are decoded, so
+        // the recording never captures a fallback-font flash and the first
+        // entrance is not scheduled behind a large image decode. The other
+        // screenshots decode in the background during scene 1.
+        const decode = (img) => (img.decode ? img.decode().catch(() => {}) : Promise.resolve());
+        const firstImages = Array.from(scenes[0].querySelectorAll("img"));
+        const laterImages = Array.from(document.images).filter((img) => !firstImages.includes(img));
+        let begun = false;
         const begin = () => {
+          if (begun) return;
+          begun = true;
           clearTimeout(startTimer);
-          play();
+          Promise.all(firstImages.map(decode)).then(() => {
+            play();
+            let delay = 600;
+            for (const img of laterImages) {
+              setTimeout(() => decode(img), delay);
+              delay += 700;
+            }
+          });
         };
         if (document.fonts && document.fonts.ready) {
           document.fonts.ready.then(begin);
-          startTimer = setTimeout(begin, 2500);
+          startTimer = setTimeout(begin, 4000);
         } else {
           begin();
         }

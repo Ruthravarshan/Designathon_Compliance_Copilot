@@ -7,7 +7,7 @@
 | **Deliverable** | `video/policypulse-explainer.mp4` (H.264 + AAC) |
 | **Source** | `video/explainer/index.html` (self-contained HTML/CSS/JS timeline) |
 | **Recording** | `video/explainer/record.mjs` → `video/explainer/raw/explainer-silent.webm` |
-| **Audio** | `video/explainer/narrate.mjs` → `video/explainer/narration/narration.wav` (300.000 s) |
+| **Audio** | `video/explainer/narrate.mjs` → `narration.wav`, then `master-audio.mjs` → `narration-master.wav` (compressed voice, synth pad, scene whooshes) |
 | **Mux** | VLC 3.0.24 (`libx264` + `mp4a`, 30 fps) — see [Production](#production) |
 
 **Honesty rule.** Every claim on screen and in the voice track is either shipped in this build or explicitly
@@ -326,19 +326,26 @@ node video/explainer/narrate.mjs --rate 1
 
 # 2. Silent screen recording (Playwright writes WebM; the page ends itself at window.__done).
 node video/explainer/record.mjs
-#    → raw/explainer-silent.webm  (~305 s including the 1.5 s hold on the end card)
+#    → raw/explainer-silent.webm  (~305 s including the 1.5 s hold on the end card), raw/timing.json
 
-# 3. Mux video + narration to H.264/AAC MP4 with VLC.
+# 3. Master the voice. record.mjs measured the blank pre-roll into raw/timing.json, and
+#    master-audio.mjs pads the start by it so the narration lands on the page clock.
+node video/explainer/master-audio.mjs
+#    → narration/narration-master.wav (300 s + pre-roll)
+
+# 4. Mux video + mastered narration to H.264/AAC MP4 with VLC.
 #    Playwright's bundled ffmpeg is decode-only for this purpose (VP8/VP9/WebM, no AAC), so VLC is used.
 "/c/Program Files/VideoLAN/VLC/vlc.exe" -I dummy --no-video-title-show \
   video/explainer/raw/explainer-silent.webm \
-  --input-slave=video/explainer/narration/narration.wav \
+  --input-slave=video/explainer/narration/narration-master.wav \
   --sout "#transcode{vcodec=h264,vb=2800,acodec=mp4a,ab=128,channels=1,samplerate=44100,fps=30}:std{access=file,mux=mp4,dst=video/policypulse-explainer.mp4}" \
   vlc://quit
 ```
 
-VLC stops at the shorter input, so the 300 s narration trims the recording; the picture fades to the end
-card while the last line lands. Verify with any player, or read the MP4 `mvhd` duration.
+VLC stops at the shorter input, so the mastered narration trims the recording; the picture fades to the end
+card while the last line lands. `master-audio.mjs` compresses and limits the voice to about -17 dBFS RMS
+at a -1 dBFS ceiling and lays an original synthesised pad plus a quiet whoosh on each scene cut (no
+licensed music). Verify with any player, or read the MP4 `mvhd` duration.
 
 **Frame rate.** Playwright's video recorder captures at 25 fps; the `fps=30` transcode step puts the MP4 on a
 1/30 s time grid without resampling (VLC does not up-sample). For a slow-pan slideshow the difference is not

@@ -8,10 +8,12 @@ MP4 is encoded on a 30 fps time grid (see limitations).
 | `index.html` | Self-contained slideshow: 12 scenes, CSS tokens, Manrope, caption band, progress bar, deterministic 300 s timeline |
 | `narrate.ps1` | Windows SAPI synth for one WAV (`System.Speech`, 22.05 kHz mono 16-bit) |
 | `narrate.mjs` | Reads scenes from `index.html`, synthesises per-scene WAVs, builds the 300 s narration bed + manifest |
-| `record.mjs` | Playwright Chromium `recordVideo` at 1280×720; waits for `window.__done`, saves `raw/explainer-silent.webm` |
+| `master-audio.mjs` | Compresses/limits the voice to broadcast loudness, adds the synthesised pad and scene whooshes |
+| `record.mjs` | Playwright Chromium `recordVideo` at 1280×720; waits for `window.__done`, saves `raw/explainer-silent.webm`, writes `raw/timing.json` |
+| `measure-preroll.mjs` | Finds where the entrance starts inside the webm (blank footage before the page clock) |
 | `qa-scenes.mjs` | Seeks every scene, screenshots it to `qa/`, reports console errors and clipped text |
 | `fonts/manrope-latin.woff2` | Manrope variable font (copied from `@fontsource-variable/manrope`) |
-| `narration/` | `text/sNN.txt`, `wav/sNN.wav`, `narration.wav` (300.000 s), `manifest.json` |
+| `narration/` | `text/sNN.txt`, `wav/sNN.wav`, `narration.wav` (300.000 s), `narration-master.wav`, `manifest.json` |
 | `raw/` | Silent screen recording |
 | `qa/` | One still per scene, for design review |
 
@@ -28,14 +30,24 @@ node video/explainer/narrate.mjs --rate 1
 # 2. Silent recording (~5 min; run in the background if you like).
 node video/explainer/record.mjs
 
-# 3. Mux with VLC. Playwright's bundled ffmpeg can decode these files but has no AAC encoder,
-#    so VLC does the H.264/AAC encode. VLC stops at the shorter input (the 300 s narration).
+# 3. Master the voice (compression, limiter, pad, whooshes). record.mjs measured the
+#    blank pre-roll into raw/timing.json; the pad lines the narration up with the picture.
+node video/explainer/master-audio.mjs
+
+# 4. Mux with VLC. Playwright's bundled ffmpeg can decode these files but has no AAC encoder,
+#    so VLC does the H.264/AAC encode. VLC stops at the shorter input (the narration).
 "/c/Program Files/VideoLAN/VLC/vlc.exe" -I dummy --no-video-title-show \
   video/explainer/raw/explainer-silent.webm \
-  --input-slave=video/explainer/narration/narration.wav \
+  --input-slave=video/explainer/narration/narration-master.wav \
   --sout "#transcode{vcodec=h264,vb=2800,acodec=mp4a,ab=128,channels=1,samplerate=44100,fps=30}:std{access=file,mux=mp4,dst=video/policypulse-explainer.mp4}" \
   vlc://quit
 ```
+
+`measure-preroll.mjs` decodes the first seconds of the webm to 1×1 frames with Playwright's bundled
+ffmpeg and finds the frame where the hero entrance starts, so the silence matches what Chromium
+actually captured rather than a guess. `record.mjs` runs it and writes `raw/timing.json`;
+`master-audio.mjs` reads that automatically (`--lead` overrides it). Intermediate frames go to
+`video/_tmp/` (ignored).
 
 ## How the timing works
 
@@ -46,6 +58,18 @@ narration, re-run steps 1–3 and update the footer timecodes (derived from the 
 `docs/demo/EXPLAINER-5MIN.md`.
 
 Current scene starts (seconds): `0, 20, 46, 76, 101, 122, 150, 177, 201, 225, 251, 270`.
+
+## Motion layer
+
+Every scene animates on activation, not on load: `[data-stagger]` groups give their children a 90 ms
+cascade via the `--d` custom property, and each scene adds its own micro-motion (the findings queue
+scan band, arrows hopping along the architecture rails, the process rail lighting up, the close-card
+sheen, the topbar live dot). A full-screen light `sweep` plays on every scene cut, behind a slow
+three-blob aurora drift. All of it is pure CSS and ties to `.scene.active`, so the deterministic
+timeline and `window.__seek` stay in control.
+
+`qa-scenes.mjs` and `__seek` add `body.no-anim`, which pins every animation to its final state (no
+transitions, no sweep) so screenshots and captured stills are reproducible.
 
 ## Assets and honesty
 
