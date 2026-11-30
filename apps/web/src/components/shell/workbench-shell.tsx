@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -163,6 +163,75 @@ export function WorkbenchShell({
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const [notificationError, setNotificationError] = useState<string | null>(null);
+  const [feed, setFeed] = useState<readonly NotificationItem[]>(notifications);
+  const [unreadFeed, setUnreadFeed] = useState(unreadNotifications);
+
+  useEffect(() => {
+    setFeed(notifications);
+    setUnreadFeed(unreadNotifications);
+  }, [notifications, unreadNotifications]);
+
+  // The bell is the only place a background event (another reviewer, the watch
+  // cron) becomes visible, so it re-reads the feed itself instead of waiting
+  // for a manual page reload.
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let inFlight = false;
+
+    async function syncFeed() {
+      if (stopped || inFlight || document.visibilityState === "hidden") {
+        return;
+      }
+      inFlight = true;
+      try {
+        const response = await fetch("/api/notifications?limit=8", { cache: "no-store" });
+        if (!response.ok) {
+          return;
+        }
+        const body = (await response.json()) as {
+          data?: { items?: NotificationItem[]; unread?: number };
+        };
+        if (stopped || !body.data?.items) {
+          return;
+        }
+        setFeed(body.data.items);
+        setUnreadFeed(body.data.unread ?? 0);
+      } catch {
+        // Transient network failure; the next tick retries.
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    const schedule = () => {
+      timer = setTimeout(() => {
+        void syncFeed().finally(() => {
+          if (!stopped) {
+            schedule();
+          }
+        });
+      }, 30_000);
+    };
+    schedule();
+
+    const syncWhenVisible = () => {
+      if (document.visibilityState === "visible") {
+        void syncFeed();
+      }
+    };
+    document.addEventListener("visibilitychange", syncWhenVisible);
+    window.addEventListener("focus", syncWhenVisible);
+
+    return () => {
+      stopped = true;
+      if (timer) {
+        clearTimeout(timer);
+      }
+      document.removeEventListener("visibilitychange", syncWhenVisible);
+      window.removeEventListener("focus", syncWhenVisible);
+    };
+  }, []);
 
   async function handleMarkAllRead() {
     setMarkingAllRead(true);
@@ -179,6 +248,9 @@ export function WorkbenchShell({
         };
         throw new Error(body.error?.message ?? "Notifications could not be updated.");
       }
+      const readAt = new Date().toISOString();
+      setFeed((items) => items.map((item) => ({ ...item, readAt: item.readAt ?? readAt })));
+      setUnreadFeed(0);
       router.refresh();
     } catch (error) {
       setNotificationError(
@@ -190,6 +262,14 @@ export function WorkbenchShell({
   }
 
   function handleOpenNotification(id: string) {
+    const opened = feed.find((item) => item.id === id);
+    if (opened && !opened.readAt) {
+      const readAt = new Date().toISOString();
+      setFeed((items) =>
+        items.map((item) => (item.id === id ? { ...item, readAt: item.readAt ?? readAt } : item)),
+      );
+      setUnreadFeed((count) => Math.max(0, count - 1));
+    }
     // Fire and forget: the link navigates, the read receipt lands in the background.
     void fetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
       method: "POST",
@@ -263,8 +343,8 @@ export function WorkbenchShell({
               </Badge>
             ) : null}
             <NotificationBell
-              unreadCount={unreadNotifications}
-              items={notifications}
+              unreadCount={unreadFeed}
+              items={feed}
               markingAll={markingAllRead}
               onMarkAllRead={handleMarkAllRead}
               onOpenItem={handleOpenNotification}

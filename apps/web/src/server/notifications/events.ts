@@ -1,6 +1,6 @@
 import "server-only";
 import { logger } from "@/lib/logger";
-import { notifyUsers, resolveWorkspaceRecipients } from "./service";
+import { notifyUsers, resolveMemberIdByEmail, resolveWorkspaceRecipients } from "./service";
 
 const ADMIN_ROLES = ["OWNER", "ADMIN"] as const;
 
@@ -8,9 +8,27 @@ function errorName(error: unknown): string {
   return error instanceof Error ? error.name : "UnknownError";
 }
 
-async function recipientsExcept(workspaceId: string, actorUserId?: string): Promise<string[]> {
-  const recipients = await resolveWorkspaceRecipients(workspaceId, ADMIN_ROLES);
-  return actorUserId ? recipients.filter((userId) => userId !== actorUserId) : recipients;
+/**
+ * Reviewers plus whoever the event is about. The inbox is an activity log for
+ * the workspace, so the actor is included too: a solo operator must still see
+ * that an ingestion, check, or approval was recorded.
+ */
+async function recipientsFor(
+  workspaceId: string,
+  actorUserId?: string,
+  alsoNotifyEmail?: string | null,
+): Promise<string[]> {
+  const recipients = new Set(await resolveWorkspaceRecipients(workspaceId, ADMIN_ROLES));
+  if (actorUserId) {
+    recipients.add(actorUserId);
+  }
+  // The policy/control owner can be a plain member; they already get the email,
+  // so the in-app inbox must show the same event.
+  const ownerId = await resolveMemberIdByEmail(workspaceId, alsoNotifyEmail);
+  if (ownerId) {
+    recipients.add(ownerId);
+  }
+  return [...recipients];
 }
 
 /** Fan-out is best-effort: a notification failure must never fail the write. */
@@ -35,7 +53,7 @@ export async function notifyDocumentIngested(input: {
   findings: number;
 }): Promise<void> {
   await safeNotify("ingestion", input.workspaceId, async () => {
-    const recipients = await recipientsExcept(input.workspaceId, input.actorUserId);
+    const recipients = await recipientsFor(input.workspaceId, input.actorUserId);
     await notifyUsers(recipients, {
       workspaceId: input.workspaceId,
       type: "INGESTION",
@@ -67,7 +85,7 @@ export async function notifyWatchRun(input: {
   }
 
   await safeNotify("watch", input.workspaceId, async () => {
-    const recipients = await recipientsExcept(input.workspaceId, input.actorUserId);
+    const recipients = await recipientsFor(input.workspaceId, input.actorUserId);
     await notifyUsers(recipients, {
       workspaceId: input.workspaceId,
       type: "WATCH",
@@ -92,9 +110,10 @@ export async function notifyPolicyCheckInApp(input: {
   policyCode: string;
   result: string;
   summary: string;
+  ownerEmail?: string | null;
 }): Promise<void> {
   await safeNotify("policy-check", input.workspaceId, async () => {
-    const recipients = await recipientsExcept(input.workspaceId, input.actorUserId);
+    const recipients = await recipientsFor(input.workspaceId, input.actorUserId, input.ownerEmail);
     await notifyUsers(recipients, {
       workspaceId: input.workspaceId,
       type: "POLICY_CHECK",
@@ -113,9 +132,14 @@ export async function notifyReviewDecision(input: {
   action: "APPROVED" | "APPROVED_WITH_EDITS" | "REJECTED";
   reference: string;
   title: string;
+  assigneeEmail?: string | null;
 }): Promise<void> {
   await safeNotify("review", input.workspaceId, async () => {
-    const recipients = await recipientsExcept(input.workspaceId, input.actorUserId);
+    const recipients = await recipientsFor(
+      input.workspaceId,
+      input.actorUserId,
+      input.assigneeEmail,
+    );
     await notifyUsers(recipients, {
       workspaceId: input.workspaceId,
       type: "REVIEW",

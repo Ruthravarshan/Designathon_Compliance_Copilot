@@ -773,6 +773,7 @@ export async function reviewFinding(
     action: input.action,
     reference: existing.document.reference,
     title: existing.taskTitle ?? existing.gapDescription,
+    assigneeEmail: existing.taskAssigneeEmail,
   });
 
   let emailQueued = false;

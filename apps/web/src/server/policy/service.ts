@@ -317,6 +317,7 @@ export async function checkPolicyCompliance(
     policyCode: policy.code,
     result: assessment.result,
     summary: assessment.summary,
+    ownerEmail: policy.ownerEmail,
   });
 
   return {

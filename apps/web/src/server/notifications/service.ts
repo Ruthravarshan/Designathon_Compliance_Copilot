@@ -3,8 +3,12 @@ import type { NotificationType, Role } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/server/db";
 
-const titleSchema = z.string().trim().min(1).max(140);
-const bodySchema = z.string().trim().min(1).max(500);
+// Length is clamped below rather than validated: an over-long generated
+// summary must never make the whole notification silently disappear.
+const TITLE_LIMIT = 140;
+const BODY_LIMIT = 500;
+const titleSchema = z.string().trim().min(1);
+const bodySchema = z.string().trim().min(1);
 const hrefSchema = z
   .string()
   .trim()
@@ -36,8 +40,8 @@ function normalize(input: NotifyInput) {
     workspaceId: input.workspaceId,
     userId: input.userId,
     type: input.type,
-    title: titleSchema.parse(input.title),
-    body: bodySchema.parse(input.body),
+    title: titleSchema.parse(input.title).slice(0, TITLE_LIMIT),
+    body: bodySchema.parse(input.body).slice(0, BODY_LIMIT),
     href: input.href ? hrefSchema.parse(input.href) : null,
     dedupeKey: input.dedupeKey ?? null,
   };
@@ -99,6 +103,25 @@ export async function resolveWorkspaceRecipients(
     select: { userId: true },
   });
   return memberships.map((membership) => membership.userId);
+}
+
+/** Maps a policy/control owner address to the member who can actually sign in. */
+export async function resolveMemberIdByEmail(
+  workspaceId: string,
+  email?: string | null,
+): Promise<string | null> {
+  const address = email?.trim();
+  if (!address) {
+    return null;
+  }
+  const user = await db.user.findFirst({
+    where: {
+      email: { equals: address, mode: "insensitive" },
+      memberships: { some: { workspaceId } },
+    },
+    select: { id: true },
+  });
+  return user?.id ?? null;
 }
 
 export interface ListNotificationsInput {

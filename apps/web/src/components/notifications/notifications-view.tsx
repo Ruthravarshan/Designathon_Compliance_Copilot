@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -57,6 +57,16 @@ export function NotificationsView({
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<FailedAction | null>(null);
   const [announcement, setAnnouncement] = useState("");
+
+  // Background events land in the inbox while this page stays open.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        router.refresh();
+      }
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [router]);
 
   async function markAllRead() {
     if (markingAll) {
@@ -249,6 +259,11 @@ export function NotificationsView({
                           {item.href ? (
                             <Link
                               href={item.href}
+                              onClick={() => {
+                                if (unread) {
+                                  void markRead(item.id);
+                                }
+                              }}
                               className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-brand transition-colors hover:bg-surface-2 dark:text-support"
                             >
                               Open
