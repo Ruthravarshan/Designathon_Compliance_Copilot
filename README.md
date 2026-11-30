@@ -8,8 +8,7 @@ audited.
 > **Build status (2026-11-30):** the workspace in this checkout is the shipped build — real
 > identity and DB-driven RBAC, live ingestion, verify-first extraction, email at every step, in-app
 > notifications, persistent policy Q&A history, member management, change history, and dark mode.
-> Evidence lives in [07-build-log.md](docs/discovery/07-build-log.md). No mock or unobserved result
-> is claimed.
+> No mock or unobserved result is claimed.
 
 ## What PolicyPulse does
 
@@ -40,16 +39,15 @@ ingestion, deterministic verification, email via SMTP/Resend/Gmail, watch runs, 
 audit, the notification centre, member management, persistent Q&A history, the change-history
 timeline, multi-model agent routing, and Supabase Storage / SharePoint (Microsoft Graph) / Google
 Drive connections. The remaining v2 design — Supabase Auth SSO, the seven-role matrix with
-per-person overrides, departments, and a separate admin console — stays design intent in
-[05-solution-design.md](docs/discovery/05-solution-design.md); do not present it as implemented.
+per-person overrides, departments, and a separate admin console — stays v2 design intent; do not
+present it as implemented.
 
 ## How it was built
 
 Three parallel workstreams under frozen contracts: backend (schema, auth, RBAC, APIs, worker,
 deploy), UI (routes, components, dark mode, responsive), and ingestion (fetch, PDF, storage,
 extraction). Contracts and ADRs landed first so the streams merged without rewriting each other's
-code; one integration owner ran the release gate. Slices and acceptance criteria:
-[05-solution-design.md](docs/discovery/05-solution-design.md).
+code; one integration owner ran the release gate.
 
 ## Quickstart (full local stack)
 
@@ -125,8 +123,7 @@ Four DB-backed roles enforced in `apps/web/src/server/auth/rbac.ts`:
 | VIEWER | Circulars, findings, policies, watch | — | — | — | — |
 
 The seven-role matrix (compliance manager, manager, employee, auditor, guest, departments, per-person
-overrides, admin console) is v2 design intent, not shipped — see
-[05-solution-design.md](docs/discovery/05-solution-design.md). Member management
+overrides, admin console) is v2 design intent, not shipped. Member management
 (`/app/settings/members`), the notification centre, and the change-history timeline are shipped on
 the four shipped roles.
 
@@ -182,8 +179,7 @@ policy Q&A chat history with citations, the change-history timeline, multi-model
 source citations, dark/responsive UI, and Vercel cron for outbox, watch, and storage maintenance.
 
 **Designed, not shipped (v2):** SSO sign-in, the seven-role matrix with departments and per-person
-overrides, and a separate admin console — see
-[05-solution-design.md](docs/discovery/05-solution-design.md).
+overrides, and a separate admin console.
 
 **Out:** OCR of scanned PDFs (unsupported pages go to review), autonomous policy publishing, legal
 advice, payments, file formats other than PDF, a second always-on job service, and any fabricated
@@ -191,18 +187,12 @@ integration or demo data outside the labelled demo workspace.
 
 ## Documentation
 
-- Design: [05](docs/discovery/05-solution-design.md) · visual direction
-  [06](docs/discovery/06-visual-direction.md).
 - Brand/visual: [BRAND.md](docs/BRAND.md), [DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
 - Security/scalability/quality: [SECURITY.md](docs/SECURITY.md),
   [SCALABILITY.md](docs/SCALABILITY.md), [QUALITY-BAR.md](docs/QUALITY-BAR.md).
 - Enterprise infrastructure & SRE (reference IaC for Azure Bicep, Terraform Azure/AWS/GCP, K8s):
   [INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md), [infra/](infra/README.md),
   [RUNBOOK-INCIDENT.md](docs/RUNBOOK-INCIDENT.md), [DISASTER-RECOVERY.md](docs/DISASTER-RECOVERY.md).
-- Build evidence: [07-build-log.md](docs/discovery/07-build-log.md).
-- Demo runbook: [10-demo-script.md](docs/discovery/10-demo-script.md).
-- NotebookLM briefing pack: [docs/notebooklm](docs/notebooklm/00-START-HERE.md) — self-contained
-  business, product, architecture, evidence, and FAQ sources.
 
 ## License
 

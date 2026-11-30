@@ -91,7 +91,6 @@ for optional tools are fine.
 - [ ] Ports 3000, 5433, 6379, 1025, and 8025 are free.
 - [ ] Deployment target is authenticated and a test deploy works.
 - [ ] A screen recorder is installed and tested.
-- [ ] The problem statement is saved in `docs/discovery/00-problem-statement.md`.
 
 ## Troubleshooting
 

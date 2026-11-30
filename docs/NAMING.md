@@ -1,8 +1,7 @@
 # Naming and rebrand checklist
 
 The repo ships under a working brand, not a final product name. Decide the product name only after the
-problem statement is reviewed and `docs/discovery/04-enhanced-problem-statement.md` has a filled
-**Product naming** section.
+problem statement is reviewed and its **Product naming** section is filled in.
 
 ## Working names
 

@@ -27,8 +27,6 @@ This is a release gate, not a target. It applies to `npm run test:coverage`.
   line blocks the release.
 - Record the coverage summary and commit id with the release evidence.
 
-Full evaluator checklist: `docs/EVALUATION-CHECKLIST.md`.
-
 ## What must be tested
 
 - The golden path from seed data to visible result.

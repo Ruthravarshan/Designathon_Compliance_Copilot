@@ -51,22 +51,24 @@ desktop.ini
 # Generated reports
 artifacts/
 
-# Generated video intermediates (reproducible via video/explainer/README.md)
-video/explainer/raw/
-video/explainer/narration/wav/
-video/explainer/narration/narration.wav
-video/_tmp/
-video/_chk/
-video/_vlc_test.mp4
+# Developer-only process docs and video tooling (kept local, never published)
+docs/discovery/
+docs/demo/
+docs/notebooklm/
+docs/EVALUATION-CHECKLIST.md
+docs/SUBMISSION-CHECKLIST.md
+docs/WEBSITE-DELIVERY-CHECKLIST.md
+docs/DEMO-AND-PITCH.md
+docs/problem_statement.md
+docs/Ref_docs/
+video/
 
 # Deployments
 .vercel
 .netlify
 .turbo
 
-# Local-only discovery notes (never commit secrets or customer data)
-docs/discovery/private/
-docs/Ref_docs/
+# Local-only notes (never commit secrets or customer data)
 .next-*/
 .certs/
 

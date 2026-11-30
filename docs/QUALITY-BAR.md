@@ -120,7 +120,7 @@ demo-ready, whatever the feature count says.
 - [ ] Golden path rehearsed twice from a cold start.
 - [ ] Fallback recording exists.
 - [ ] Demo data is seeded and stable.
-- [ ] Slides and script are in `docs/discovery/10-demo-script.md`.
+- [ ] Slides and demo script are rehearsed and ready.
 - [ ] Submission checklist complete.
 
 ### Submission and delivery gate
@@ -133,7 +133,6 @@ demo-ready, whatever the feature count says.
       and key user flows.
 - [ ] Solution architecture abstract is formatted text, <= 1000 words, covering the problem,
       technological innovations, and system design.
-- [ ] `docs/EVALUATION-CHECKLIST.md` has no unexplained unchecked item at submission.
 
 ## Release gate
 

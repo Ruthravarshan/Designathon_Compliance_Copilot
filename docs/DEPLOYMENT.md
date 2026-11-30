@@ -234,7 +234,7 @@ Record the URL, smoke timestamp, and results alongside the release evidence.
 
 ## Submission URLs
 
-Record in `docs/discovery/10-demo-script.md`:
+Record for the demo runbook (kept locally, not published):
 
 - Deployed URL (Vercel)
 - Supabase project ref (not the database password)

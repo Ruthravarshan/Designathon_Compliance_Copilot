@@ -16,3 +16,6 @@ apps/web/scripts/*.ts
 
 # Local TLS bundle
 .certs
+
+# Demo video assets (not part of the deployed Next.js app)
+video/

@@ -1,1 +1,0 @@
-The value is not magic. The first pass is faster because the reading and matching are done. Severity is consistent because a rule sets it. Decisions are defensible because the quote, the reason, and the reviewer travel with them. Audit preparation is already finished when the auditor arrives.
