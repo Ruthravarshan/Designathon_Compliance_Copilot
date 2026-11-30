@@ -1,6 +1,7 @@
 # PolicyPulse explainer — build kit
 
-A 5:00, 1280×720, 30 fps product explainer rendered entirely from local assets.
+A 5:00, 1280×720 product explainer rendered entirely from local assets. Playwright captures at 25 fps; the
+MP4 is encoded on a 30 fps time grid (see limitations).
 
 | File | What it is |
 |---|---|
@@ -57,3 +58,6 @@ Current scene starts (seconds): `0, 20, 46, 76, 101, 122, 150, 177, 201, 225, 25
   workspace and says so.
 - Narration is synthetic (Zira). It is clear and consistent but audibly a screen reader; swap in a human
   take for external publication.
+- Playwright's `recordVideo` captures at 25 fps. The `fps=30` VLC step only places the timestamps on a 30 fps
+  grid; it does not duplicate frames. A true 30 fps master needs a 30 fps capturer or a full ffmpeg
+  (`ffmpeg -r 30`), neither of which is installed here.

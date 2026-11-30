@@ -612,6 +612,15 @@ async function main() {
     throw new Error("Demo workspaces or owner persona are missing.");
   }
 
+  // Q&A threads are user-generated and accumulate across runs; clearing them
+  // keeps the demo deterministic and under the 50-thread per-user cap.
+  const clearedThreads = await db.assistantThread.deleteMany({
+    where: { workspaceId: primary.id },
+  });
+  if (clearedThreads.count > 0) {
+    console.log(`Cleared ${clearedThreads.count} assistant thread(s) from a previous run.`);
+  }
+
   const register = await seedRegister(primary.id);
   const findingCount = await seedDocuments(primary.id, register);
   await seedPreReviewedFinding(primary.id, ownerId);

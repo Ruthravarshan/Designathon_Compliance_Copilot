@@ -30,7 +30,7 @@ claimed here.
 - [x] `.env.example` lists every required variable, including the optional multi-model routing block.
 - [ ] The repo builds from a fresh clone — build was run in this working tree. Owner action: clone
       into a temp directory, `npm install`, `npm run build`.
-- [x] `npm run test:coverage`: 60 files / 542 tests pass and coverage ≥ 95% on statements, branches,
+- [x] `npm run test:coverage`: 59 files / 541 tests pass and coverage ≥ 95% on statements, branches,
       functions, and lines (99.88 / 98.17 / 100 / 99.88).
 - [ ] Commit history is meaningful; the submission commit matches the tested commit — commit the
       2026-11-30 working tree, then re-run `npm run release:check` on that commit.

@@ -4,7 +4,12 @@ import { env } from "@/lib/env";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { RateLimiter, rateLimitHeaders } from "@/lib/rate-limit";
 
-export const authLimiter = new RateLimiter({ limit: 10, windowMs: 60_000, name: "auth" });
+// Playwright runs one worker per spec file and each worker signs in once, so a
+// full suite exceeds the production auth budget in a single minute. The e2e
+// webServer sets E2E_RELAXED_RATE_LIMITS=1; unset everywhere else.
+const authLimit = process.env.E2E_RELAXED_RATE_LIMITS === "1" ? 1_000 : 10;
+
+export const authLimiter = new RateLimiter({ limit: authLimit, windowMs: 60_000, name: "auth" });
 export const reviewLimiter = new RateLimiter({ limit: 20, windowMs: 60_000, name: "review" });
 export const assistantLimiter = new RateLimiter({ limit: 15, windowMs: 60_000, name: "assistant" });
 export const scanLimiter = new RateLimiter({ limit: 10, windowMs: 60_000, name: "scan" });

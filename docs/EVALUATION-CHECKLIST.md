@@ -27,7 +27,7 @@ silently skipped.
 
 ## 2. Tests and evidence
 
-- [x] `npm test` (Vitest) is green: 60 files, 542 tests (2026-11-30).
+- [x] `npm test` (Vitest) is green: 59 files, 541 tests (2026-11-30).
 - [x] Coverage is above 95% for `src/lib`, `src/server/auth`, and `src/server/email`:
       99.88% statements, 98.17% branches, 100% functions, 99.88% lines.
 - [x] Coverage thresholds are enforced in `apps/web/vitest.config.ts` (statements, branches,
@@ -174,7 +174,8 @@ silently skipped.
 
 ## 12. Release gate (T-60)
 
-- [x] Format, lint, typecheck, unit tests, build: all green on 2026-11-30.
+- [x] Format, lint, typecheck, unit tests, build: `npm run release:check` READY on 2026-11-30 —
+      all 8 steps pass, including e2e and the production audit (`artifacts/release-report.md`).
 - [x] E2E: 21/21 pass (chromium + mobile-chrome) against the seeded corpus.
 - [x] Dependency audit: no high/critical production vulnerabilities (`npm run security:audit`:
       “found 0 vulnerabilities”).

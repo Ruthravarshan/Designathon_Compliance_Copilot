@@ -33,7 +33,10 @@ export default defineConfig({
   webServer: {
     command: "npm run dev",
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    // Always start our own server: reusing a stale one silently drops the env
+    // below and keeps a full auth-limiter window from previous failed runs.
+    reuseExistingServer: false,
     timeout: 120_000,
+    env: { E2E_RELAXED_RATE_LIMITS: "1" },
   },
 });

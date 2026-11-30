@@ -13,12 +13,16 @@
 npm run db:up
 npm run db:seed
 npm run dev
-# optional: open http://localhost:8025 for Mailpit
 ```
 
 - Browser window 1440px wide; second tab on `/signin` for the persona switch.
+- Third tab on **Mailpit**: `http://localhost:8025`. Locally `EMAIL_PROVIDER=smtp` routes every demo
+  email there within ~2 seconds; no real inbox is involved.
 - Confirm `/api/health` returns `status: ok`.
-- Confirm the database is seeded: 5 circulars, 13 findings, 7 pending after seed review reset.
+- Confirm the database is seeded: 7 circulars, 780 pending findings after seed review reset
+  (Overview shows "780 awaiting sign-off").
+- Rehearse the email moment: approve one finding, confirm the owner's email in Mailpit, then run
+  `npm run db:seed` again to reset review states before the pitch.
 - Do not run `db:seed` mid-demo; it resets review states.
 
 ## Hosted demo (Supabase + Vercel)
@@ -34,7 +38,8 @@ npm run dev
   consent; until then outbox rows stay queued and the cron drain returns an error.
 - Demo recipients are real inboxes: the owner persona (Rajeshwari) signs in as
   `rajeshwaridev871@gmail.com`, the CISO persona (Ruthravarshan) as `ruthravarshan.ksrct@gmail.com`.
-  Every seeded pending finding is owned by one of the two, so an approved review emails a real inbox.
+  82 seeded pending findings are owned by those two (72 Ruthravarshan, 10 Rajeshwari), so an approved
+  review emails a real inbox. The other 697 are unowned and are what **Allocate tasks** distributes.
 - Seed the hosted demo before the pitch (idempotent): the schema was applied with
   `apps/web/prisma/sql/init.sql` + `002-gmail-account.sql` (Prisma binary host blocked), then
   `apps/web/prisma/seed.ts` was run against the Supabase URLs.
@@ -53,8 +58,8 @@ npm run dev
 ### 0:35–1:15 — Sign in and dashboard
 
 - Click **Open workbench** → pick **Rajeshwari, Head of Compliance**.
-- On Overview: "Seven findings await sign-off across 5 circulars and 13 clauses. The queue is ordered
-  by severity and deadline. Nothing here can publish itself."
+- On Overview: "780 findings await sign-off across 7 circulars and 1,221 citable clauses. The queue
+  is ordered by severity and deadline. Nothing here can publish itself."
 - Point at the confidence formula strip: 40% citation, 35% mapping, 25% rule certainty.
 
 ### 1:15–2:15 — The finding, with receipts
@@ -77,9 +82,20 @@ npm run dev
   review history gains an entry.
 - Say: "One transaction wrote the status, the immutable review event, and the audit row. The system
   never edits the policy register; approval queues a remediation email to the owner instead."
-- If Gmail is connected, drain and show the inbox: `curl -H "Authorization: Bearer $CRON_SECRET"
-  https://policypulse-sage.vercel.app/api/cron/email`, then open the recipient's mailbox. The task
-  email arrives at the owner's real address (see hosted-demo notes above).
+- Switch to the email tab. Locally, open Mailpit (`http://localhost:8025`). Hosted, drain the outbox
+  with `curl -H "Authorization: Bearer $CRON_SECRET"
+  https://policypulse-sage.vercel.app/api/cron/email`, then open the recipient's real inbox (see
+  hosted-demo notes above).
+- Read the delivered email top to bottom; one sentence per point:
+  - It is addressed to the finding owner by name ("Hi <owner>,"), not to a mailing list.
+  - The sentence states what happened: "<reviewer> approved a policy redline ... and assigned you a
+    remediation task."
+  - The details card repeats the finding reference, workspace, reviewer, and target date — all
+    computed from the record, none typed by the presenter.
+  - One CTA opens the finding, and the "What happens next" note says approval "does not publish a
+    policy."
+  - The footer carries workspace preferences and the security line.
+- Say: "The worker delivered this seconds after the click, to exactly one person."
 
 ### 3:00–3:30 — The audit trail and role boundary
 
@@ -92,9 +108,11 @@ npm run dev
 
 - Sign out, sign in as **Tara Singh, Northwind Assurance** (isolation tenant). Findings and circulars
   are empty; the workspace label changes.
-- Optional if time: sign back in as Rajeshwari → **Policy Q&A**, ask "Can we store payment data in
-  Singapore?" → grounded answer with citations; **Data discovery** shows DPDP risk fields with
-  consent/encryption gaps.
+- Optional if time (allocation emails): sign back in as Rajeshwari → **Findings** → **Allocate
+  tasks** (least loaded). The notice lists each assignee with email and task count; open one
+  recipient's message in Mailpit to show the same shell with "assigned you a remediation task."
+- Optional if time: **Policy Q&A**, ask "Can we store payment data in Singapore?" → grounded answer
+  with citations; **Data discovery** shows DPDP risk fields with consent/encryption gaps.
 
 ### 4:00 — Close
 
@@ -108,7 +126,7 @@ decision with an audit spine. The engine runs offline, so the demo cannot fail o
 | Dev server cold or slow | Wait on the route loading skeleton; it is the real state; do not refresh repeatedly |
 | Database not seeded | Run `npm run db:seed` before the recording, then restart the walkthrough |
 | Already-approved finding | Open the next pending CRITICAL/HIGH in the queue; the script works on any of them |
-| Email question | Mailpit is optional; say the outbox row is queued and the worker drains it |
+| Email missing from Mailpit | Send again via **Allocate tasks** (delivers immediately); confirm `EMAIL_PROVIDER=smtp` and restart the dev server after env changes; otherwise narrate the outbox row and its queued status |
 | Projector contrast | Light theme is the default; zoom to 125% if the room is bright |
 
 ## Judge questions and answers
@@ -121,5 +139,9 @@ decision with an audit spine. The engine runs offline, so the demo cannot fail o
   The landing card is explicitly labelled illustrative. No mock benchmarks are shown.
 - **How does it scale?** Tenant-scoped queries, cursor pagination, indexed review/date filters, bounded
   page sizes, outbox email, and a limiter interface ready for Redis.
+- **Is the email production-grade?** Every message is an outbox row with an idempotency key, retried
+  with backoff by a worker, and switchable between SMTP/Mailpit, Gmail API, and Resend. Templates are
+  branded, table-based, escaped, single-CTA, preference-aware, and always ship a plain-text
+  alternative. Recipients are resolved per assignee — bulk allocation never claims an approval.
 - **What is next?** Live regulator feeds, real PDF parsing, hybrid retrieval for mapping, SSO, and
   ticket integrations behind the same review/audit contract.

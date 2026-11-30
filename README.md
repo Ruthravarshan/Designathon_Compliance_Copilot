@@ -201,6 +201,8 @@ integration or demo data outside the labelled demo workspace.
   [RUNBOOK-INCIDENT.md](docs/RUNBOOK-INCIDENT.md), [DISASTER-RECOVERY.md](docs/DISASTER-RECOVERY.md).
 - Build evidence: [07-build-log.md](docs/discovery/07-build-log.md).
 - Demo runbook: [10-demo-script.md](docs/discovery/10-demo-script.md).
+- NotebookLM briefing pack: [docs/notebooklm](docs/notebooklm/00-START-HERE.md) — self-contained
+  business, product, architecture, evidence, and FAQ sources.
 
 ## License
 

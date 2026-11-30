@@ -363,3 +363,33 @@ curl -i https://<project>.vercel.app/api/health
   no Gemini key is configured (deterministic fallback is the honest path), and the owner-review spec
   targets a finding that is still pending review because three findings now share one obligation
   title.
+
+## 2026-11-30 — Explainer video rendered, release gate READY
+
+- **Explainer video:** `video/policypulse-explainer.mp4` — 5:00, 1280×720, 30 fps, H.264 video +
+  AAC mono audio (verified: `ftyp`/`moov`/`mdat` layout intact, mvhd duration 299.98 s, `avc1` +
+  `mp4a` tracks, frames render at 2:02 and 4:45). Built from `video/explainer/index.html` (12 scenes,
+  deterministic 300 s timeline), SAPI narration (`narration.wav`, 300.000 s), Playwright silent
+  capture, and a VLC H.264/AAC mux; the shot-by-shot script is `docs/demo/EXPLAINER-5MIN.md`.
+  Scene 12 now lists notifications under “Shipped in this build” so the end card matches the build.
+- **Honesty labels:** app captures are marked **LIVE APP**; workflow-only scenes are typographic
+  **WORKFLOW VIEW** reconstructions; narration is synthetic and the README says so.
+- **Release gate:** `npm run release:check` → **READY** (162.9 s) on the final tree: format, lint,
+  typecheck, 59 files / 541 tests, coverage thresholds, production build, Playwright 21/21
+  (chromium + mobile-chrome), and `npm audit --omit=dev` (0 vulnerabilities). Report at
+  `artifacts/release-report.md`.
+- **E2E determinism:** a shared dev server tripped the auth limiter (10 sign-ins/min) because
+  Playwright runs one worker per spec file and each worker signs in; failed runs also left a stale
+  server that `reuseExistingServer` silently adopted. The e2e webServer now always starts its own
+  process with `E2E_RELAXED_RATE_LIMITS=1` (no effect outside e2e), and the seed clears the demo
+  workspace's Q&A threads so the 50-thread cap cannot block the suite. With those two fixes the gate
+  went from 13 flaky failures to 21/21.
+- **Email and allocation refinement:** remediation emails now greet the assignee and name the actor
+  correctly, with a `reviewApproved` flag separating a review approval from a bulk allocation
+  (`events.ts`, `render.ts`). Allocation treats placeholder or external owner addresses that are not
+  workspace members as unassigned, so a bulk run reaches the real team instead of skipping those
+  findings; the findings page lists per-assignee task counts after a run. Unit suite is 59 files /
+  541 tests: the removed `nav-config` tests explain the drop from 60 / 542, and the new email
+  branding/plain-text tests bring it back up.
+- **Repo hygiene:** `.gitignore` now excludes reproducible video intermediates (`raw/`, narration
+  WAVs, scratch dirs) while keeping the build kit, QA stills, final MP4, and docs.

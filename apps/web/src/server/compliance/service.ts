@@ -746,6 +746,7 @@ export async function reviewFinding(
           }),
           reviewerName: actor.name,
           workspaceUrl: `${env.APP_URL}/app/findings/${existing.id}`,
+          reviewApproved: true,
         },
       });
       emailQueued = true;
@@ -1702,8 +1703,6 @@ export async function allocateFindingTasks(
   const batch = findings.slice(0, ALLOCATION_BATCH_LIMIT);
   const foundIds = new Set(findings.map((finding) => finding.id));
   const missing = requestedIds.filter((id) => !foundIds.has(id)).length;
-  const allocatable = batch.filter((finding) => input.reassign || !finding.taskAssigneeEmail);
-  const skipped = overflow + (batch.length - allocatable.length) + missing;
 
   const [memberships, loads] = await Promise.all([
     db.membership.findMany({
@@ -1717,6 +1716,20 @@ export async function allocateFindingTasks(
     }),
     openTaskCountsByEmail(actor.workspaceId),
   ]);
+
+  const memberEmails = new Set(
+    memberships.map((membership) => membership.user.email.toLowerCase()),
+  );
+  // Only an owner who can act in this workspace counts as assigned. Placeholder
+  // or external owner addresses (for example `compliance@hexa.example`) cannot
+  // sign in here, so those findings stay eligible without a manual reassign.
+  const allocatable = batch.filter(
+    (finding) =>
+      input.reassign ||
+      !finding.taskAssigneeEmail ||
+      !memberEmails.has(finding.taskAssigneeEmail.toLowerCase()),
+  );
+  const skipped = overflow + (batch.length - allocatable.length) + missing;
 
   if (allocatable.length === 0) {
     return { mode: input.mode, allocated: 0, skipped, byAssignee: [] };
@@ -1865,6 +1878,7 @@ export async function allocateFindingTasks(
           dueDate: formatDueDate(dueDate),
           reviewerName: actor.name,
           workspaceUrl: `${env.APP_URL}/app/findings`,
+          reviewApproved: false,
         },
       });
     } catch (error) {

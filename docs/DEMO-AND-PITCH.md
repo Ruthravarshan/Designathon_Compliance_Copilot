@@ -36,7 +36,9 @@ Add:
 - A second persona or role boundary.
 - The architecture in one sentence: "Next.js on Postgres, tenant-scoped, RBAC-guarded, cursor-paginated."
 - A security or scale proof: cross-tenant test, RBAC escalation test, rate limit, indexed query, load smoke.
-- The email moment: trigger, queued row, worker, delivered message, and the safety checks.
+- The email moment: trigger → outbox row → worker → delivered message. Point at the recipient's
+  name, the computed finding and target-date details, the single CTA, and the footer (preferences
+  and security line), then name the safety checks.
 - The roadmap: what the next 10 hours would buy.
 
 ## Slide outline
@@ -61,8 +63,10 @@ Keep slides visual. No paragraph dumps. The demo is the main event.
 - [ ] Deployed URL and health endpoint bookmarked.
 - [ ] A second workspace ready for the authorization moment, if shown.
 - [ ] A second role ready for the RBAC moment, if shown.
-- [ ] Mailpit or the real inbox open for the email moment.
+- [ ] Mailpit (`http://localhost:8025`) or the real inbox open for the email moment.
 - [ ] The email queue drained and the outbox status visible.
+- [ ] The delivered email is addressed to the right person and matches their role.
+- [ ] The email shows the PolicyPulse shell, one CTA, the preferences link, and a plain-text fallback.
 - [ ] The "wow" moment happens within the first 60 seconds of the demo.
 
 ## Fallback plan
@@ -95,6 +99,11 @@ Prepare a one-sentence answer for each:
 
 Answer with evidence. "We tested it" beats "we think it scales."
 
+Email answer (Q9): every send is a persisted outbox row with an idempotency key and retry/backoff;
+a worker drains it through SMTP/Mailpit, Gmail API, or Resend. Templates are branded, escaped,
+preference-aware, single-CTA, and ship a plain-text alternative. Recipient, wording, and target date
+are computed from the finding — bulk allocation never claims an approval.
+
 ## Judging criteria mapping
 
 Copy the event's rubric here and map each criterion to evidence:
@@ -125,7 +134,7 @@ repo, not as extra work after the demo:
 - [ ] Q&A answered out loud.
 - [ ] Slide timing checked.
 - [ ] Demo data reset and verified.
-- [ ] Email queue drained and one message verified.
+- [ ] Email queue drained and one message opened and read end to end.
 - [ ] Submission link and credentials tested.
 
 ## Close

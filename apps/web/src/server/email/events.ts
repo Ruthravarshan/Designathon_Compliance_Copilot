@@ -56,6 +56,8 @@ export type EmailPayloads = {
     dueDate: string;
     reviewerName: string;
     workspaceUrl: string;
+    /** True only when the email follows a review approval, not a bulk allocation. */
+    reviewApproved: boolean;
   };
   "email.test": {
     name: string;

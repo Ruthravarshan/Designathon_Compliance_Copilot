@@ -32,11 +32,13 @@ export function AllocateButton() {
   const [reassign, setReassign] = useState(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [assignees, setAssignees] = useState<AllocateResult["byAssignee"]>([]);
   const [error, setError] = useState<FeedbackError | null>(null);
 
   async function allocate(): Promise<void> {
     setPending(true);
     setNotice(null);
+    setAssignees([]);
     setError(null);
 
     try {
@@ -65,12 +67,13 @@ export function AllocateButton() {
             : "No eligible findings to allocate yet.",
         );
       } else {
+        setAssignees(byAssignee);
         setNotice(
           `Allocated ${allocated} task${allocated === 1 ? "" : "s"} across ${
             byAssignee.length
           } member${byAssignee.length === 1 ? "" : "s"}${
             skipped > 0 ? ` · ${skipped} skipped` : ""
-          }.`,
+          }. A remediation email was sent to each assignee.`,
         );
       }
       router.refresh();
@@ -128,6 +131,16 @@ export function AllocateButton() {
           <p role="status" className="text-xs leading-relaxed text-muted">
             {notice}
           </p>
+        ) : null}
+        {assignees.length > 0 ? (
+          <ul className="mt-1.5 space-y-0.5">
+            {assignees.map((group) => (
+              <li key={group.userId} className="truncate text-[11px] leading-relaxed text-muted">
+                {group.name} · <span className="font-mono text-[10px]">{group.email}</span> ·{" "}
+                {group.count} task{group.count === 1 ? "" : "s"}
+              </li>
+            ))}
+          </ul>
         ) : null}
         {error ? (
           <p role="alert" className="flex items-start justify-end gap-1.5 text-xs text-fg">
