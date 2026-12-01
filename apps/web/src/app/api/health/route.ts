@@ -12,9 +12,10 @@ export async function GET() {
   let database: "ok" | "unreachable" = "ok";
 
   try {
-    // A stalled database must not keep the health check past its <1s budget.
+    // Bounded so a stalled database cannot hang the check; cold pooler TLS
+    // handshakes routinely take ~1s, so the old 500ms budget read as unhealthy.
     const deadline = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("Database check timed out")), 500);
+      setTimeout(() => reject(new Error("Database check timed out")), 2000);
     });
     await Promise.race([db.$queryRaw`SELECT 1`, deadline]);
   } catch (error) {
